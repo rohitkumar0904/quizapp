@@ -640,8 +640,8 @@
 <script>
 /* ---------------- backend: Supabase login + data ---------------- */
 // 1) Create a Supabase project, 2) run sql/schema.sql, 3) paste the two values below. (See SETUP.md)
-const SUPABASE_URL = 'PASTE_YOUR_SUPABASE_URL_HERE';
-const SUPABASE_ANON_KEY = 'PASTE_YOUR_SUPABASE_ANON_KEY_HERE';
+const SUPABASE_URL = 'https://grjkncsxczavbbphqvmj.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_b6oxul3CZbT4iyVjS9hACQ_Ao3fBytk';
 const CONFIGURED = /^https:\/\//.test(SUPABASE_URL) && !/^PASTE/.test(SUPABASE_ANON_KEY);
 const sb = (CONFIGURED && window.supabase)
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth:{ persistSession:true, autoRefreshToken:true } })
