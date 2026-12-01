@@ -355,6 +355,24 @@
   .pnum.bm::after{content:''; position:absolute; top:2px; right:2px; width:6px; height:6px; border-radius:50%; background:var(--chalk-yellow);}
   .bm-row{display:flex; align-items:center; gap:8px; padding:7px 2px; border-bottom:1px dashed var(--card-border); font-size:.84rem;}
   .bm-row:last-child{border-bottom:none;}
+  .bm-card{cursor:pointer; border-bottom:1px dashed var(--card-border);}
+  .bm-card:last-child{border-bottom:none;}
+  .bm-card .bm-row{border-bottom:none;}
+  .bm-tap{font-size:.68rem; color:var(--card-muted); white-space:nowrap;}
+  .bm-ans{display:none; padding:2px 4px 10px; font-size:.82rem; line-height:1.45;}
+  .bm-card.open .bm-ans, .deck-card.open .bm-ans{display:block; animation:bmGrow .18s ease-out;}
+  .bm-card.open .bm-tap{display:none;}
+  @keyframes bmGrow{from{opacity:0; transform:translateY(-4px);} to{opacity:1; transform:none;}}
+  .bm-opt{padding:4px 8px; margin:3px 0; border-radius:7px; border:1px solid var(--card-border); white-space:pre-line;}
+  .bm-opt.ok{background:rgba(60,170,90,.18); border-color:rgba(60,170,90,.7); font-weight:600;}
+  .bm-exp{margin-top:6px; padding:6px 8px; border-left:3px solid var(--chalk-yellow); white-space:pre-line; font-size:.8rem; color:var(--card-muted);}
+  .deck-top{display:flex; justify-content:space-between; align-items:center; font-size:.8rem; margin-bottom:8px;}
+  .deck-card{min-height:170px; border:1.5px solid var(--card-border); border-radius:14px; padding:18px 16px; cursor:pointer; transition:min-height .2s; margin-bottom:12px; max-height:62vh; overflow:auto;}
+  .deck-card.open{min-height:300px;}
+  .deck-q{font-size:1.02rem; font-weight:600; line-height:1.45; white-space:pre-line;}
+  .deck-hint{margin-top:14px; font-size:.72rem; color:var(--card-muted); text-align:center;}
+  .deck-card.open .deck-hint{display:none;}
+  .deck-ans{margin-top:12px;}
   .bm-q{flex:1; min-width:0; overflow-wrap:anywhere; line-height:1.4;}
   .practice-note{background:rgba(240,180,41,.12); border:1px solid var(--chalk-yellow); border-radius:8px; padding:9px 12px; font-size:.82rem; margin-bottom:12px;}
   .practice-lb{margin-top:14px; padding-top:10px; border-top:1px dashed var(--card-border);}
@@ -622,8 +640,8 @@
 <script>
 /* ---------------- backend: Supabase login + data ---------------- */
 // 1) Create a Supabase project, 2) run sql/schema.sql, 3) paste the two values below. (See SETUP.md)
-const SUPABASE_URL = 'https://grjkncsxczavbbphqvmj.supabase.co';
-const SUPABASE_ANON_KEY = 'sb_publishable_b6oxul3CZbT4iyVjS9hACQ_Ao3fBytk';
+const SUPABASE_URL = 'PASTE_YOUR_SUPABASE_URL_HERE';
+const SUPABASE_ANON_KEY = 'PASTE_YOUR_SUPABASE_ANON_KEY_HERE';
 const CONFIGURED = /^https:\/\//.test(SUPABASE_URL) && !/^PASTE/.test(SUPABASE_ANON_KEY);
 const sb = (CONFIGURED && window.supabase)
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth:{ persistSession:true, autoRefreshToken:true } })
@@ -1200,6 +1218,7 @@ async function renderChapterAdmin(chapterId, tree){
   const isMcq = bank && bank.type==='mcq';
   return `
     <div class="toolbar">
+      ${isMcq ? `<button class="btn small" onclick="openFileModal(null,'${chapterId}',true)">➕ Add questions</button>` : ''}
       <button class="btn secondary small" onclick="openFileModal(null,'${chapterId}')">⬆ ${bank ? 'Replace JSON' : 'Upload JSON'}</button>
       <span class="sp"></span>
       <button class="btn secondary small" onclick="renameNode('${chapterId}')">✎ Rename</button>
@@ -1419,10 +1438,11 @@ function parseBank(type, raw){
 }
 
 // create a new file (name + JSON) or replace JSON of an existing file
-function openFileModal(parentId, fileId){
+function openFileModal(parentId, fileId, append){
   const o = document.createElement('div');
   o.className = 'overlay';
-  o.innerHTML = `<div class="modal wide"><h3>${fileId ? 'Replace JSON' : '📄 New file'}</h3>
+  o.innerHTML = `<div class="modal wide"><h3>${append ? '➕ Add questions' : fileId ? 'Replace JSON' : '📄 New file'}</h3>
+    ${append ? '<p class="hint" style="margin:0 0 8px;">Paste more questions (same MCQ JSON format). They are added to the end of this file; duplicates are skipped. Quizzes you already made are not changed — create a new quiz to include them.</p>' : ''}
     ${fileId ? '' : `<input id="fmName" type="text" maxlength="80" placeholder="File name e.g. Minerals" autocomplete="off" style="margin-bottom:10px;">`}
     <select id="fmType"><option value="mcq">Standard MCQ</option><option value="cloze">Passage / Cloze test</option></select>
     <textarea id="fmJson" placeholder="Paste your JSON here…"></textarea>
@@ -1432,10 +1452,11 @@ function openFileModal(parentId, fileId){
     </div>
     <div class="example-box" id="fmExBox"></div>
     <div class="preview-line" id="fmPrev"></div>
-    <div class="row"><button class="btn secondary" data-x>Cancel</button><button class="btn" data-ok>${fileId ? 'Replace' : 'Create file'}</button></div></div>`;
+    <div class="row"><button class="btn secondary" data-x>Cancel</button><button class="btn" data-ok>${append ? 'Add questions' : fileId ? 'Replace' : 'Create file'}</button></div></div>`;
   document.body.appendChild(o);
   const $ = sel => o.querySelector(sel);
   const close = ()=>o.remove();
+  if(append){ $('#fmType').value='mcq'; $('#fmType').style.display='none'; }
   const preview = ()=>{
     const raw = $('#fmJson').value, pv = $('#fmPrev');
     if(!raw.trim()){ pv.textContent=''; return; }
@@ -1456,6 +1477,27 @@ function openFileModal(parentId, fileId){
   o.addEventListener('mousedown', e=>{ if(e.target===o) close(); });
   $('[data-ok]').onclick = async ()=>{
     const type = $('#fmType').value;
+    if(append){
+      let parsed; try{ parsed = parseBank('mcq', $('#fmJson').value); }catch(e){ toast(e.message); return; }
+      busy(true);
+      try{
+        const bank = await qry(sb.from('banks').select('type,data').eq('file_id', fileId).maybeSingle());
+        if(!bank || bank.type!=='mcq'){ toast('Only MCQ files can be extended'); return; }
+        const norm = q=>String(q.question||'').toLowerCase().replace(/\s+/g,' ').trim();
+        const have = new Set(bank.data.map(norm));
+        const fresh = parsed.data.filter(q=>{ const k=norm(q); if(have.has(k)) return false; have.add(k); return true; });
+        if(!fresh.length){ toast('All '+parsed.count+' questions already exist — nothing added'); return; }
+        const all = bank.data.concat(fresh);
+        await qry(sb.from('banks').update({data:all}).eq('file_id', fileId));
+        await qry(sb.from('nodes').update({qcount:all.length}).eq('id', fileId));
+        await fetchTree();
+        close();
+        toast(`Added ${fresh.length} question${fresh.length===1?'':'s'}`+(parsed.count>fresh.length?` · ${parsed.count-fresh.length} duplicate skipped`:'')+` · total ${all.length}`);
+        state.adminSelectedChapter = fileId; render();
+      }catch(e){ toast('Could not save — '+dbErr(e)); }
+      finally{ busy(false); }
+      return;
+    }
     const name = fileId ? null : $('#fmName').value.trim();
     if(!fileId && !name){ toast('Enter a file name'); return; }
     let parsed;
@@ -1701,6 +1743,36 @@ function pathLabel(tree, fid){
   const path = pathToNode(tree, fid);
   return path ? path.map(n=>n.name).join(' › ') : 'Other';
 }
+function bmAnswerHtml(b){
+  const opts = (b.options||[]).map((o,i)=>`<div class="bm-opt ${i===b.correctIndex?'ok':''}">${String.fromCharCode(65+i)}. ${fmtExp(o)}${i===b.correctIndex?' ✓':''}</div>`).join('');
+  return opts + (b.explanation ? `<div class="bm-exp">${fmtExp(b.explanation)}</div>` : '');
+}
+let bmDeck = null;
+function openBmDeck(fid){
+  const tree = state.profileData ? state.profileData.tree : [];
+  const g = bmFilesGrouped(tree).find(x=>x.fid===fid);
+  if(!g || !g.items.length) return;
+  bmDeck = {items: g.items.slice(), i:0};
+  const o = document.createElement('div'); o.className='overlay'; o.id='bmDeckOv';
+  o.addEventListener('mousedown', e=>{ if(e.target===o) o.remove(); });
+  document.body.appendChild(o);
+  drawBmDeck();
+}
+function drawBmDeck(){
+  const o = document.getElementById('bmDeckOv'); if(!o||!bmDeck) return;
+  const d = bmDeck, b = d.items[d.i];
+  o.innerHTML = `<div class="modal wide deck">
+    <div class="deck-top"><span>${d.i+1} / ${d.items.length}</span><button class="icon-btn" onclick="document.getElementById('bmDeckOv').remove()">✕</button></div>
+    <div class="deck-card" id="deckCard" onclick="this.classList.toggle('open')">
+      <div class="deck-q">${fmtExp(b.question)}</div>
+      <div class="deck-hint">tap to show answer</div>
+      <div class="bm-ans deck-ans">${bmAnswerHtml(b)}</div>
+    </div>
+    <div class="row"><button class="btn secondary" onclick="deckStep(-1)">⟵ Prev</button><button class="btn secondary" onclick="deckShuffle()">🔀</button><button class="btn" onclick="deckStep(1)">Next ⟶</button></div>
+  </div>`;
+}
+function deckStep(n){ const d=bmDeck; d.i=(d.i+n+d.items.length)%d.items.length; drawBmDeck(); }
+function deckShuffle(){ bmDeck.items = shuffleArray(bmDeck.items.slice()); bmDeck.i = 0; drawBmDeck(); }
 function renderBmGroup(g, tree, open){
   const items = g.items;
   const practiceId = items[0].fileId;   // real file id (practice needs it, even for the "Other" bucket)
@@ -1714,8 +1786,13 @@ function renderBmGroup(g, tree, open){
         <button class="btn small" onclick="startPractice('${practiceId}')">🔖 Practice (${items.length})</button>
         <button class="btn secondary small hg-toggle" onclick="toggleHistGroup(this)">Questions <span class="chev">▾</span></button>
       </div>
-      <div class="hg-list">${items.map(b=>`
-        <div class="bm-row"><span class="bm-q">${escapeHtml(b.question)}</span><button class="icon-btn del" title="Remove bookmark" onclick="bmRemove('${b.fileId}','${b.qid}')">✕</button></div>`).join('')}
+      <div class="hg-list">
+        <button class="btn secondary small" style="margin:4px 0 6px;" onclick="openBmDeck('${g.fid}')">🃏 Flashcards</button>
+        ${items.map(b=>`
+        <div class="bm-card" onclick="this.classList.toggle('open')">
+          <div class="bm-row"><span class="bm-q">${fmtExp(b.question)}</span><span class="bm-tap">tap ▾</span><button class="icon-btn del" title="Remove bookmark" onclick="event.stopPropagation(); bmRemove('${b.fileId}','${b.qid}')">✕</button></div>
+          <div class="bm-ans">${bmAnswerHtml(b)}</div>
+        </div>`).join('')}
       </div>
     </div>`;
 }
