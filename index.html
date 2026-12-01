@@ -1,0 +1,3116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quiz Board</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#181A20">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Quiz Board">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
+<style>
+  :root{
+    --board:#181A20;
+    --board-dark:#101115;
+    --board-light:#22252C;
+    --chalk:#ECEDEF;
+    --chalk-dim:#8B93A1;
+    --chalk-yellow:#F0B429;
+    --pen-red:#F16A63;
+    --pen-green:#4ADE80;
+    --wood:#2E313A;
+    --wood-dark:#1B1D22;
+    --card-bg:#1C1F26;
+    --card-text:#ECEDEF;
+    --card-border:#333640;
+    --card-muted:#8B93A1;
+    --font-display:'Kalam',cursive;
+    --font-body:'Space Grotesk',sans-serif;
+    --font-mono:'JetBrains Mono',monospace;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    min-height:100vh;
+    background:radial-gradient(ellipse at top, #262933 0%, #181A20 55%, #0C0D10 100%);
+    font-family:var(--font-body);
+    color:var(--chalk);
+    padding:20px;
+  }
+  #app{max-width:1100px;margin:0 auto;}
+  a{color:inherit;}
+  button, input, select, textarea{font-family:inherit;}
+  button{cursor:pointer;}
+  :focus-visible{outline:3px solid var(--chalk-yellow); outline-offset:2px;}
+
+  .board-frame{
+    background:linear-gradient(180deg,var(--board) 0%, var(--board-dark) 100%);
+    border:14px solid var(--wood);
+    border-radius:10px;
+    box-shadow:0 20px 50px rgba(0,0,0,.5), inset 0 0 60px rgba(0,0,0,.35);
+    padding:32px 28px 40px;
+    position:relative;
+  }
+  .board-frame::after{
+    content:"";
+    position:absolute; left:0; right:0; bottom:-14px; height:14px;
+    background:var(--wood-dark);
+    border-radius:0 0 10px 10px;
+  }
+  .header{text-align:center; margin-bottom:28px;}
+  .header h1{
+    font-family:var(--font-display); font-weight:700; font-size:2.4rem; color:var(--chalk);
+    margin:0 0 4px; text-shadow:0 0 14px rgba(237,234,216,.15); letter-spacing:.5px;
+  }
+  .header p{color:var(--chalk-dim); font-size:.95rem; margin:0;}
+  .chalk-underline{width:120px;height:3px;margin:10px auto 0;background:var(--chalk-yellow);border-radius:2px;opacity:.7;}
+
+  /* HOME */
+  .home-doors{display:flex; gap:24px; flex-wrap:wrap; justify-content:center; margin-top:20px;}
+  .door{
+    flex:1 1 280px; max-width:340px; background:var(--board-light); border:2px dashed var(--chalk-dim);
+    border-radius:12px; padding:30px 24px; text-align:center; transition:transform .15s ease, border-color .15s ease;
+  }
+  .door:hover{transform:translateY(-4px); border-color:var(--chalk-yellow);}
+  .door .icon{font-size:2.6rem; display:block; margin-bottom:10px;}
+  .door h2{font-family:var(--font-display); font-size:1.5rem; margin:0 0 8px; color:var(--chalk-yellow);}
+  .door p{color:var(--chalk-dim); font-size:.9rem; margin:0 0 18px; min-height:40px;}
+
+  .btn{
+    display:inline-block; background:var(--chalk-yellow); color:#2B2210; border:none; padding:11px 20px;
+    border-radius:7px; font-weight:600; font-size:.92rem; transition:filter .15s ease, transform .1s ease;
+  }
+  .btn:hover{filter:brightness(1.08);}
+  .btn:active{transform:scale(.97);}
+  .btn.secondary{background:transparent; color:var(--chalk); border:1.5px solid var(--chalk-dim);}
+  .btn.secondary:hover{border-color:var(--chalk-yellow); color:var(--chalk-yellow);}
+  .btn.danger{background:var(--pen-red); color:#fff;}
+  #topbar{position:fixed; top:0; left:0; height:3px; width:100%; z-index:9999; opacity:0; pointer-events:none; transition:opacity .15s;
+    background:linear-gradient(90deg,transparent,var(--chalk-yellow),transparent); background-size:40% 100%; background-repeat:no-repeat; animation:topbarSlide 1s linear infinite;}
+  #topbar.on{opacity:1;}
+  #spin{position:fixed; top:50%; left:50%; width:44px; height:44px; margin:-22px 0 0 -22px; z-index:9998; border-radius:50%;
+    border:4px solid rgba(255,255,255,.18); border-top-color:var(--chalk-yellow); animation:spinR .8s linear infinite; opacity:0; pointer-events:none; transition:opacity .15s;}
+  #spin.on{opacity:1;}
+  @keyframes spinR{to{transform:rotate(360deg);}}
+  @keyframes topbarSlide{from{background-position:-40% 0;}to{background-position:140% 0;}}
+  .btn.small{padding:6px 12px; font-size:.8rem;}
+  .btn:disabled{opacity:.45; cursor:not-allowed;}
+
+  .row{display:flex; gap:10px; flex-wrap:wrap; align-items:center;}
+  .toolbar{display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px; align-items:center;}
+  .sp{flex:1;}
+
+  /* PIN GATE */
+  .gate-box{
+    max-width:360px; margin:30px auto; background:var(--board-light);
+    border:1px solid var(--chalk-dim); border-radius:12px; padding:26px; text-align:center;
+  }
+  .gate-box input{
+    width:100%; padding:10px 12px; border-radius:6px; border:1px solid var(--card-border);
+    background:var(--card-bg); color:var(--card-text); font-size:1rem; margin:14px 0; text-align:center; letter-spacing:3px;
+  }
+  .gate-box input[type=text]:not(#pinInput), .gate-box input[type=password]{letter-spacing:normal;}
+  .auth-tabs{display:flex; gap:6px; justify-content:center; margin-top:14px;}
+  .auth-tab{
+    background:transparent; border:1.5px solid var(--chalk-dim); color:var(--chalk-dim);
+    padding:7px 18px; border-radius:20px; font-size:.82rem; font-weight:600;
+  }
+  .auth-tab.active{background:var(--chalk-yellow); border-color:var(--chalk-yellow); color:#2B2210;}
+
+  /* ====== EXPLORER (admin file manager) ====== */
+  .explorer{background:var(--board-light); border:1px solid rgba(237,234,216,.15); border-radius:12px; padding:16px;}
+  .crumbs{
+    display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:.95rem;
+    background:var(--board-dark); border:1px solid var(--card-border); border-radius:8px; padding:8px 12px; margin-bottom:14px;
+  }
+  .crumbs a{cursor:pointer; color:var(--chalk); padding:2px 6px; border-radius:5px; overflow-wrap:anywhere;}
+  .crumbs a:hover{background:rgba(240,180,41,.15); color:var(--chalk-yellow);}
+  .crumbs a.cur{color:var(--chalk-yellow); font-weight:700; cursor:default;}
+  .crumbs a.cur:hover{background:none;}
+  .crumbs span{color:var(--chalk-dim);}
+  .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px;}
+  .item{
+    background:var(--card-bg); border:1px solid var(--card-border); border-radius:14px; padding:16px 10px 8px;
+    cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:6px; min-height:130px;
+    transition:border-color .12s ease, transform .12s ease; min-width:0;
+  }
+  .item:hover{border-color:var(--chalk-yellow); transform:translateY(-2px);}
+  .ico{font-size:42px; line-height:1;}
+  .nm{font-size:.9rem; text-align:center; overflow-wrap:anywhere; flex:1; display:flex; align-items:center; font-weight:600;}
+  .item .meta{font-size:.72rem; color:var(--card-muted);}
+  .acts{display:flex; gap:2px;}
+  .icon-btn{background:transparent; border:none; color:var(--chalk-dim); font-size:17px; padding:4px 8px; border-radius:6px;}
+  .icon-btn:hover{color:var(--chalk); background:rgba(237,234,216,.1);}
+  .icon-btn.del:hover{color:var(--pen-red);}
+  .empty{text-align:center; color:var(--chalk-dim); padding:50px 10px; font-size:.95rem;}
+  .empty .big{font-size:2.6rem; display:block; margin-bottom:8px;}
+
+  .section-title{font-family:var(--font-display); font-size:1.3rem; color:var(--chalk-yellow); margin:0 0 12px;}
+
+  /* CARDS (quizzes) */
+  .card-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:14px;}
+  .quiz-card{
+    background:var(--card-bg); color:var(--card-text); border-radius:10px; padding:16px;
+    border:1px solid var(--card-border); box-shadow:0 3px 0 rgba(0,0,0,.15);
+    display:flex; flex-direction:column; gap:8px; transition:transform .12s ease, box-shadow .12s ease;
+  }
+  .quiz-card:hover{transform:translateY(-2px); box-shadow:0 5px 0 rgba(0,0,0,.18);}
+  .quiz-card h3{margin:0; font-size:1.02rem;}
+  .badge{
+    display:inline-block; font-size:.7rem; font-weight:700; padding:2px 8px; border-radius:20px;
+    background:var(--board); color:var(--chalk-yellow); width:fit-content; text-transform:uppercase; letter-spacing:.5px;
+  }
+  .code-box{
+    font-family:var(--font-mono); font-weight:700; background:var(--board); color:var(--chalk-yellow);
+    padding:6px 10px; border-radius:6px; letter-spacing:2px; text-align:center; font-size:.95rem;
+  }
+  .quiz-card .meta{font-size:.78rem; color:var(--card-muted);}
+  .quiz-card .actions{display:flex; gap:6px; flex-wrap:wrap; margin-top:4px; padding-top:8px; border-top:1px dashed var(--card-border);}
+  .quiz-card .actions .btn{flex:1 1 auto; text-align:center;}
+
+  /* FORMS */
+  .field{margin-bottom:16px;}
+  .field label{display:block; font-size:.85rem; color:var(--chalk-dim); margin-bottom:6px;}
+  .field input[type=text], .field input[type=number], .field select, .field textarea{
+    width:100%; padding:10px 12px; border-radius:7px; border:1px solid var(--card-border);
+    background:var(--card-bg); color:var(--card-text); font-size:.92rem;
+  }
+  .field textarea{font-family:var(--font-mono); font-size:.82rem; min-height:180px; resize:vertical;}
+  .hint{font-size:.78rem; color:var(--chalk-dim); margin-top:6px;}
+  .range-row{display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap;}
+  .range-row .field{flex:1 1 120px; margin-bottom:0;}
+  .example-box{
+    background:var(--board-dark); border:1px dashed var(--chalk-dim); border-radius:8px; padding:12px;
+    font-family:var(--font-mono); font-size:.72rem; color:var(--chalk-dim); white-space:pre-wrap; margin-top:8px; display:none;
+  }
+  .example-box.open{display:block;}
+  .preview-line{font-size:.82rem; color:var(--pen-green); margin-top:6px; min-height:18px;}
+  .preview-line.err{color:var(--pen-red);}
+
+  /* MODAL */
+  .overlay{position:fixed; inset:0; background:rgba(0,0,0,.65); display:flex; align-items:center; justify-content:center; padding:14px; z-index:900;}
+  .modal{background:var(--board-light); border:1px solid var(--chalk-dim); border-radius:14px; padding:20px; width:100%; max-width:420px;}
+  .modal h3{margin:0 0 14px; font-family:var(--font-display); color:var(--chalk-yellow); font-size:1.3rem;}
+  .modal input{
+    width:100%; padding:11px 12px; border-radius:8px; border:1px solid var(--card-border);
+    background:var(--card-bg); color:var(--card-text); font-size:1rem;
+  }
+  .modal.wide{max-width:560px; max-height:92vh; overflow:auto;}
+  .modal select{width:100%; padding:10px 12px; border-radius:8px; border:1px solid var(--card-border); background:var(--card-bg); color:var(--card-text); margin-bottom:10px;}
+  .modal textarea{width:100%; min-height:180px; padding:10px 12px; border-radius:8px; border:1px solid var(--card-border); background:var(--card-bg); color:var(--card-text); font-family:var(--font-mono); font-size:.8rem; resize:vertical;}
+  .modal .row{justify-content:flex-end; margin-top:16px;}
+
+  /* QUIZ ATTEMPT */
+  .quiz-title{font-family:var(--font-display); font-size:1.6rem; color:var(--chalk-yellow); margin:0 0 4px;}
+  .q-card{
+    background:var(--card-bg); color:var(--card-text); border-radius:10px; padding:18px 20px; margin-bottom:16px;
+    border:1px solid var(--card-border);
+  }
+  .q-num{font-family:var(--font-mono); font-weight:700; color:var(--pen-red); font-size:.85rem; margin-bottom:6px;}
+  .q-text,.p-q,.p-opt,.opt span{white-space:pre-line;}
+  .passage-box{white-space:pre-line;}
+  .q-text{font-size:1.02rem; font-weight:600; margin-bottom:14px;}
+  .opt{
+    display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:8px; border:1.5px solid var(--card-border);
+    margin-bottom:8px; cursor:pointer; transition:border-color .12s ease, background .12s ease;
+    background:#171A1F; color:var(--card-text);
+  }
+  .opt:hover{border-color:var(--chalk-yellow);}
+  .opt.selected{border-color:var(--chalk-yellow); background:rgba(232,196,104,.16); font-weight:600;}
+  .opt .letter{
+    width:24px; height:24px; border-radius:50%; border:1.5px solid var(--card-border); display:flex; align-items:center; justify-content:center;
+    font-size:.75rem; font-weight:700; flex:0 0 auto; color:var(--card-text);
+  }
+  .opt.selected .letter{background:var(--chalk-yellow); color:#2B2210; border-color:var(--chalk-yellow);}
+  .opt.correct{border-color:var(--pen-green); background:rgba(116,192,143,.16);}
+  .opt.correct .letter{background:var(--pen-green); border-color:var(--pen-green); color:#0c2013;}
+  .opt.wrong-picked{border-color:var(--pen-red); background:rgba(224,101,90,.16);}
+  .opt.wrong-picked .letter{background:var(--pen-red); border-color:var(--pen-red); color:#2b0c0a;}
+  .mark{font-weight:700; margin-left:auto; font-family:var(--font-display); font-size:1.1rem;}
+  .mark.ok{color:var(--pen-green);}
+  .mark.bad{color:var(--pen-red);}
+  .explain{white-space:pre-line; margin-top:10px; font-size:.85rem; color:var(--card-text); background:rgba(232,196,104,.1); padding:10px 12px; border-radius:8px; border-left:3px solid var(--chalk-yellow);}
+
+  .passage-box{font-size:1rem; line-height:2.1;}
+  .blank-select{
+    font-family:inherit; font-weight:700; border:none; border-bottom:2px solid var(--pen-red); background:rgba(232,196,104,.14); color:var(--card-text);
+    padding:2px 6px; border-radius:4px; margin:0 2px; font-size:.95rem;
+  }
+  .blank-select,.modal select{color-scheme:dark;}
+  .blank-select option,.modal select option{background:#1C1F26; color:#ECEDEF; font-weight:600;}
+  .blank-select option:disabled{color:#8a8f99;}
+  .blank-select option:checked{background:#2f5fb3; color:#fff;}
+  .blank-select.ok-blank{border-bottom-color:var(--pen-green); background:rgba(116,192,143,.16);}
+  .blank-select.bad-blank{border-bottom-color:var(--pen-red); background:rgba(224,101,90,.16);}
+
+  .sticky-submit{
+    position:sticky; bottom:0; background:var(--board-dark); padding:14px; border-radius:10px; margin-top:10px;
+    display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;
+    border:1px solid rgba(237,234,216,.2);
+  }
+  .score-banner{background:var(--chalk-yellow); color:#2B2210; border-radius:12px; padding:22px; text-align:center; margin-bottom:20px;}
+  .score-banner .big{font-family:var(--font-display); font-size:2.4rem; font-weight:700;}
+
+  .attempt-layout{display:flex; gap:18px; align-items:flex-start;}
+  .attempt-main{flex:1; min-width:0;}
+  .palette-box{
+    flex:0 0 220px; background:var(--board-light); border-radius:10px; padding:14px;
+    border:1px solid rgba(237,234,216,.15); position:sticky; top:14px;
+  }
+  .palette-box h4{margin:0 0 10px; font-size:.82rem; color:var(--chalk-dim); text-transform:uppercase; letter-spacing:.5px;}
+  .palette-grid{display:grid; grid-template-columns:repeat(5,1fr); gap:6px; margin-bottom:12px;}
+  .pnum{
+    aspect-ratio:1/1; border-radius:6px; border:1.5px solid var(--chalk-dim); background:transparent; color:var(--chalk);
+    font-family:var(--font-mono); font-size:.78rem; font-weight:700; display:flex; align-items:center; justify-content:center;
+  }
+  .pnum.answered{background:var(--pen-green); border-color:var(--pen-green); color:#0c2013;}
+  .pnum.current{outline:2px solid var(--chalk-yellow); outline-offset:1px;}
+  .palette-legend{font-size:.72rem; color:var(--chalk-dim); display:flex; flex-direction:column; gap:4px;}
+  .palette-legend span{display:flex; align-items:center; gap:6px;}
+  .legend-dot{width:10px; height:10px; border-radius:3px; display:inline-block; border:1.5px solid var(--chalk-dim);}
+  .legend-dot.answered{background:var(--pen-green); border-color:var(--pen-green);}
+  .qnav-row{display:flex; justify-content:space-between; gap:10px; margin-top:14px; flex-wrap:wrap;}
+  @media(max-width:760px){ .attempt-layout{flex-direction:column; align-items:stretch;} .palette-box{position:static; width:100%; flex:none;} .attempt-main{width:100%;} }
+
+  /* LEADERBOARD */
+  .lb-table{width:100%; border-collapse:collapse; margin-top:6px; font-size:.88rem;}
+  .lb-table th, .lb-table td{padding:8px 10px; text-align:left; border-bottom:1px solid var(--card-border); color:var(--card-text);}
+  .lb-table th{color:var(--card-muted); font-size:.72rem; text-transform:uppercase; letter-spacing:.4px;}
+  .lb-row-me{background:rgba(232,196,104,.16); font-weight:700;}
+  .lb-rank{font-family:var(--font-mono); font-weight:700;}
+  .lb-table-wrap{overflow-x:auto;}
+
+  /* HISTORY */
+  .hist-item{
+    background:var(--card-bg); color:var(--card-text); border-radius:10px; padding:14px 16px; margin-bottom:10px;
+    border:1px solid var(--card-border); display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;
+  }
+  .hist-item .name{font-weight:700;}
+  .hist-item .sub{font-size:.78rem; color:var(--card-muted);}
+  .hist-score{font-family:var(--font-mono); font-weight:700; font-size:1rem; display:flex; flex-direction:column; align-items:flex-end; gap:3px;}
+  .rank-pill{font-family:var(--font-mono); font-size:.68rem; font-weight:700; padding:2px 8px; border-radius:20px; background:var(--board); color:var(--chalk-yellow); letter-spacing:.3px;}
+  .rank-pill.top3{background:var(--chalk-yellow); color:#2B2210;}
+
+  .user-badge{text-align:center; font-size:.8rem; color:var(--chalk-dim); margin:-14px 0 20px;}
+  .user-badge b{color:var(--chalk-yellow);}
+  .user-badge button{background:none; border:none; color:var(--chalk-dim); text-decoration:underline; cursor:pointer; font-size:.78rem; padding:0; margin-left:6px;}
+
+  .bank-box{background:var(--board-dark); border:1px solid rgba(237,234,216,.15); border-radius:10px; padding:14px; margin-bottom:16px;}
+  .bank-status{font-size:.85rem; color:var(--pen-green); margin-bottom:8px;}
+  .bank-status.empty{color:var(--chalk-dim);}
+
+  /* PROFILE */
+  .profile-card{
+    display:flex; align-items:center; gap:16px; background:var(--board-light); border:1px solid rgba(237,234,216,.15);
+    border-radius:12px; padding:18px 20px; margin-bottom:18px; flex-wrap:wrap;
+  }
+  .profile-avatar{
+    width:56px; height:56px; border-radius:50%; background:var(--chalk-yellow); color:#2B2210;
+    display:flex; align-items:center; justify-content:center; font-family:var(--font-display); font-size:1.6rem; font-weight:700; flex:0 0 auto;
+  }
+  .profile-info{flex:1; min-width:120px;}
+  .profile-name{font-family:var(--font-display); font-size:1.3rem; color:var(--chalk-yellow);}
+  .profile-sub{font-size:.78rem; color:var(--chalk-dim);}
+  .profile-stats{display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:22px;}
+  .stat-box{background:var(--board-light); border:1px solid rgba(237,234,216,.15); border-radius:10px; padding:14px; text-align:center;}
+  .stat-num{font-family:var(--font-display); font-size:1.5rem; color:var(--chalk-yellow);}
+  .stat-label{font-size:.72rem; color:var(--chalk-dim); text-transform:uppercase; letter-spacing:.4px; margin-top:2px;}
+  @media(max-width:480px){ .profile-stats{grid-template-columns:1fr 1fr;} }
+
+  .toast{
+    position:fixed; bottom:20px; left:50%; transform:translateX(-50%);
+    background:var(--board-dark); color:var(--chalk); padding:10px 18px; border-radius:8px;
+    border:1px solid var(--chalk-yellow); font-size:.85rem; z-index:999; box-shadow:0 6px 20px rgba(0,0,0,.4);
+  }
+
+
+  .hist-actions{flex:1 1 100%; display:flex; gap:8px; flex-wrap:wrap; align-items:center; border-top:1px dashed var(--card-border); padding-top:8px;}
+  .lb-me{background:rgba(240,180,41,.14); border:1px solid var(--chalk-yellow); border-radius:8px; padding:8px 12px; margin-bottom:10px; font-size:.88rem;}
+  .banner-sub{font-size:.85rem; margin-top:6px; opacity:.85; font-family:var(--font-mono);}
+  .profile-actions{flex:1 1 100%; display:flex; gap:8px; flex-wrap:wrap; border-top:1px dashed rgba(237,234,216,.2); padding-top:10px;}
+  .modal label{display:block; font-size:.78rem; color:var(--chalk-dim); margin:12px 0 4px;}
+  /* history card (compact, mobile friendly) */
+  .hg-top{align-items:flex-start; flex-wrap:nowrap;}
+  .hg-title{min-width:0; flex:1;}
+  .hg-title .name{overflow-wrap:anywhere; line-height:1.3;}
+  .hg-top .rank-pill{flex:0 0 auto; white-space:nowrap; margin-top:2px;}
+  .hg-stats{display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:8px;}
+  .hg-lbl{font-size:.68rem; text-transform:uppercase; letter-spacing:.4px; color:var(--card-muted); margin-right:2px;}
+  .hg-chip{font-family:var(--font-mono); font-size:.78rem; font-weight:700; padding:2px 9px; border-radius:20px; background:rgba(237,234,216,.07); border:1px solid var(--card-border);}
+  .hg-chip.main{background:rgba(240,180,41,.14); border-color:var(--chalk-yellow); color:var(--chalk-yellow);}
+  .hg-actions{display:flex; gap:8px; flex-wrap:nowrap;}
+  .hg-actions .btn{flex:1 1 0; min-width:0; text-align:center; white-space:nowrap; padding-left:8px; padding-right:8px;}
+  /* bookmarks */
+  .bm-btn{background:transparent; border:1.5px solid var(--card-border); color:var(--card-muted); border-radius:20px; padding:3px 11px; font-size:.82rem; font-weight:600; display:inline-flex; align-items:center; gap:5px; font-family:var(--font-body);}
+  .bm-btn:hover{border-color:var(--chalk-yellow); color:var(--chalk-yellow);}
+  .bm-btn.on{background:rgba(240,180,41,.16); border-color:var(--chalk-yellow); color:var(--chalk-yellow);}
+  .pnum.bm{position:relative;}
+  .pnum.bm::after{content:''; position:absolute; top:2px; right:2px; width:6px; height:6px; border-radius:50%; background:var(--chalk-yellow);}
+  .bm-row{display:flex; align-items:center; gap:8px; padding:7px 2px; border-bottom:1px dashed var(--card-border); font-size:.84rem;}
+  .bm-row:last-child{border-bottom:none;}
+  .bm-q{flex:1; min-width:0; overflow-wrap:anywhere; line-height:1.4;}
+  .practice-note{background:rgba(240,180,41,.12); border:1px solid var(--chalk-yellow); border-radius:8px; padding:9px 12px; font-size:.82rem; margin-bottom:12px;}
+  .practice-lb{margin-top:14px; padding-top:10px; border-top:1px dashed var(--card-border);}
+  .practice-lb-title{font-family:var(--font-display); font-size:1rem; color:var(--chalk-yellow); margin-bottom:4px;}
+  .mode-list{margin:0 0 12px; padding-left:20px; font-size:.88rem; line-height:1.7;}
+  .mode-btns{display:flex; flex-direction:column; gap:8px;}
+  .mode-btns .btn{width:100%; text-align:center;}
+  @media(max-width:480px){ .bm-btn{padding:2px 9px; font-size:.74rem;} .bm-btn .bm-txt{display:none;} .practice-note{font-size:.76rem;} }
+  .browse-btn{width:100%; margin-top:6px; margin-bottom:6px; text-align:center;}
+  .lib-search{width:100%; padding:10px 12px; border-radius:8px; border:1px solid var(--card-border); background:var(--card-bg); color:var(--card-text); font-size:.92rem; margin-bottom:12px;}
+  .lib-search:focus{border-color:var(--chalk-yellow); outline:none;}
+  .hg-title .sub.path{color:var(--chalk-yellow); opacity:.85; margin-bottom:1px; overflow-wrap:anywhere;}
+  @media(max-width:480px){ .lib-search{padding:8px 10px; font-size:16px;} }
+  /* live quizzes */
+  .live-dot{display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--pen-red); box-shadow:0 0 0 0 rgba(241,106,99,.7); animation:livePulse 1.6s infinite; vertical-align:middle; margin-right:4px;}
+  @keyframes livePulse{ 0%{box-shadow:0 0 0 0 rgba(241,106,99,.6);} 70%{box-shadow:0 0 0 8px rgba(241,106,99,0);} 100%{box-shadow:0 0 0 0 rgba(241,106,99,0);} }
+  .live-title{font-family:var(--font-display); font-size:1.15rem; color:var(--chalk-yellow); margin-bottom:6px;}
+  .live-box{max-width:560px; margin:26px auto 0; background:var(--board-light); border:1px solid rgba(237,234,216,.18); border-radius:12px; padding:14px 14px 8px;}
+  .live-table td{vertical-align:middle;}
+  .lv-name{font-weight:700; font-size:.92rem; overflow-wrap:anywhere;}
+  .lv-meta{font-size:.72rem; color:var(--card-muted); margin-top:2px; overflow-wrap:anywhere;}
+  .lv-done{font-size:.72rem; color:var(--pen-green); margin-top:3px; font-weight:600;}
+  .code-chip{font-family:var(--font-mono); font-weight:700; letter-spacing:1.5px; background:var(--board); color:var(--chalk-yellow); border:1.5px dashed var(--chalk-yellow); border-radius:6px; padding:5px 9px; font-size:.85rem;}
+  .code-chip:hover{background:rgba(240,180,41,.14);}
+  .live-panel{background:var(--board-light); border:1px solid var(--pen-red); border-radius:10px; padding:10px 12px; margin-bottom:12px;}
+  .live-chips{display:flex; flex-wrap:wrap; gap:8px;}
+  .live-chip{display:inline-flex; align-items:center; gap:6px; background:var(--board-dark); border:1px solid var(--card-border); border-radius:20px; padding:4px 6px 4px 12px; font-size:.8rem;}
+  .live-chip code{font-family:var(--font-mono); color:var(--chalk-yellow);}
+  .live-chip small{color:var(--chalk-dim);}
+  .live-chip button{background:transparent; border:none; color:var(--chalk-dim); font-size:.9rem; padding:2px 6px; border-radius:50%;}
+  .live-chip button:hover{color:var(--pen-red);}
+  .quiz-card.is-live{border-color:var(--pen-red); box-shadow:0 0 0 1px rgba(241,106,99,.4);}
+  .live-toggle{display:flex; align-items:center; gap:10px; cursor:pointer; font-size:.82rem; font-weight:600; user-select:none;}
+  .live-toggle input{position:absolute; opacity:0; pointer-events:none;}
+  .live-toggle .sw{position:relative; width:38px; height:22px; background:#3a3e48; border-radius:20px; flex:0 0 auto; transition:background .15s ease;}
+  .live-toggle .sw::after{content:''; position:absolute; top:3px; left:3px; width:16px; height:16px; background:#fff; border-radius:50%; transition:transform .15s ease;}
+  .live-toggle input:checked + .sw{background:var(--pen-red);}
+  .live-toggle input:checked + .sw::after{transform:translateX(16px);}
+  .live-toggle input:focus-visible + .sw{outline:3px solid var(--chalk-yellow); outline-offset:2px;}
+  .live-check{display:flex; align-items:center; gap:8px; margin-top:12px; font-size:.84rem; cursor:pointer;}
+  .live-check input{width:auto;}
+  @media(max-width:480px){ .live-box{padding:10px 10px 4px; margin-top:16px;} .live-title{font-size:1rem;} .lv-name{font-size:.84rem;} .code-chip{font-size:.78rem; padding:4px 7px; letter-spacing:1px;} .live-table .btn.small{padding:6px 8px; font-size:.72rem; white-space:nowrap;} .live-chip{font-size:.74rem;} }
+  /* history groups */
+  .hist-item.hgroup{display:block;}
+  .hg-top{display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap;}
+  .hg-list{display:none; margin-top:8px; border-top:1px dashed var(--card-border); padding-top:6px;}
+  .hgroup.open .hg-list{display:block; max-height:260px; overflow-y:auto; overscroll-behavior:contain;}
+  .hgroup .hist-actions{margin-top:10px;}
+  .hg-toggle .chev{display:inline-block; transition:transform .15s ease;}
+  .hgroup.open .hg-toggle .chev{transform:rotate(180deg);}
+  .att-row{display:grid; grid-template-columns:34px 1fr auto 62px 16px; gap:8px; align-items:center; padding:6px 4px; font-size:.8rem; border-radius:6px;}
+  .att-row.best{background:rgba(240,180,41,.1);}
+  .att-no{font-family:var(--font-mono); color:var(--card-muted); font-weight:700;}
+  .att-when{color:var(--card-muted); min-width:0;}
+  .att-score{font-family:var(--font-mono); font-weight:700;}
+  .att-time{font-family:var(--font-mono); color:var(--card-muted); font-size:.74rem; text-align:right;}
+  .att-star{color:var(--chalk-yellow);}
+  /* activity calendar */
+  .cal-wrap{background:var(--board-light); border:1px solid rgba(237,234,216,.15); border-radius:10px; padding:12px; margin-bottom:6px;}
+  .cal-scroll{overflow-x:auto; padding-bottom:6px;}
+  .cal-inner{--cell:12px; --gap:3px; --cell-step:calc(var(--cell) + var(--gap)); width:max-content; position:relative;}
+  .cal-months{position:relative; height:16px; margin-left:32px; font-size:.68rem; color:var(--chalk-dim);}
+  .cal-months span{position:absolute; top:0;}
+  .cal-body{display:flex; gap:6px;}
+  .cal-days{display:grid; grid-template-rows:repeat(7,var(--cell)); gap:var(--gap); width:26px; font-size:.62rem; color:var(--chalk-dim); line-height:var(--cell);}
+  .cal-grid{display:grid; grid-auto-flow:column; grid-template-rows:repeat(7,var(--cell)); grid-auto-columns:var(--cell); gap:var(--gap);}
+  .cal-cell{width:var(--cell,12px); height:var(--cell,12px); border-radius:3px; background:rgba(237,234,216,.08); cursor:pointer; display:inline-block;}
+  .cal-cell.lv1{background:#14532d;} .cal-cell.lv2{background:#15803d;} .cal-cell.lv3{background:#22c55e;} .cal-cell.lv4{background:#4ade80;} .cal-cell.lv5{background:#bbf7d0;}
+  .cal-legend{display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:8px; font-size:.68rem; color:var(--chalk-dim);}
+  .cal-leg{display:inline-flex; align-items:center; gap:4px;}
+  .cal-leg .cal-cell{--cell:11px; cursor:default;}
+  @media(max-width:480px){ .cal-inner{--cell:11px; --gap:3px;} }
+  @media(max-width:480px){
+    .hist-item.hgroup{padding:10px 11px;}
+    .hg-top{gap:8px;}
+    .hg-title .name{font-size:.9rem;}
+    .hg-title .sub{font-size:.7rem; margin-top:1px;}
+    .hg-stats{margin-top:7px; gap:5px;}
+    .hg-chip{font-size:.72rem; padding:1px 8px;}
+    .hg-actions{margin-top:9px !important; padding-top:9px; gap:6px;}
+    .hg-actions .btn.small{font-size:.74rem; padding:7px 6px;}
+    .hg-list{margin-top:6px;}
+    .att-row{grid-template-columns:26px minmax(0,1fr) auto auto 12px; gap:6px; padding:6px 2px; font-size:.72rem;}
+    .att-time{display:block; font-size:.68rem; min-width:34px;}
+    .att-when{white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  }
+  /* RESULT REVIEW */
+  .res-stats{display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:16px;}
+  .fchips{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;}
+  .fchip{background:transparent; border:1.5px solid var(--chalk-dim); color:var(--chalk); padding:6px 14px; border-radius:20px; font-size:.82rem; font-weight:600;}
+  .fchip b{font-family:var(--font-mono); margin-left:4px;}
+  .fchip.on{background:var(--chalk-yellow); border-color:var(--chalk-yellow); color:#2B2210;}
+  .rgrid{display:grid; grid-template-columns:repeat(auto-fill,minmax(38px,1fr)); gap:6px; margin-bottom:16px; max-height:210px; overflow:auto; padding:2px;}
+  .rn{aspect-ratio:1/1; border-radius:6px; border:1.5px solid var(--chalk-dim); background:transparent; color:var(--chalk); font-family:var(--font-mono); font-size:.76rem; font-weight:700; padding:0;}
+  .rn.ok{background:rgba(74,222,128,.2); border-color:var(--pen-green);}
+  .rn.bad{background:rgba(241,106,99,.25); border-color:var(--pen-red);}
+  .rn.skip{border-style:dashed;}
+  .rn.dim{opacity:.3;}
+  .rn.current{outline:2px solid var(--chalk-yellow); outline-offset:1px; opacity:1;}
+  .st{font-family:var(--font-body); font-size:.75rem; font-weight:700; padding:2px 10px; border-radius:20px;}
+  .st.ok{background:rgba(74,222,128,.18); color:var(--pen-green);}
+  .st.bad{background:rgba(241,106,99,.2); color:var(--pen-red);}
+  .st.skip{background:rgba(139,147,161,.2); color:var(--chalk-dim);}
+  .lb-details summary{cursor:pointer; font-family:var(--font-display); font-size:1.1rem; color:var(--chalk-yellow); margin-bottom:8px;}
+  .palette-grid{max-height:280px; overflow:auto; padding:2px;}
+  @media(max-width:760px){ .palette-grid{grid-template-columns:repeat(10,1fr); max-height:200px;} }
+  @media(max-width:480px){ .res-stats{grid-template-columns:1fr 1fr;} }
+
+  #print-area{display:none;}
+  @media(max-width:480px){
+    body{padding:8px;}
+    .board-frame{border-width:8px; padding:18px 14px 28px; border-radius:8px;}
+    .header h1{font-size:1.7rem;}
+    .header p{font-size:.82rem;}
+    .field input, .field select, .field textarea, #codeInput, #pinInput, .modal input, .modal select, .modal textarea{font-size:16px !important;}
+    .door{padding:22px 16px;}
+    .score-banner .big{font-size:1.9rem;}
+    .quiz-title{font-size:1.3rem;}
+    .opt{padding:10px 10px;}
+    .sticky-submit{flex-direction:column; align-items:stretch; text-align:center;}
+    .card-grid{grid-template-columns:1fr;}
+    .grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+    .explorer{padding:12px;}
+    .lb-table{font-size:.78rem;}
+    .lb-table th, .lb-table td{padding:6px 6px;}
+    .quiz-card .actions{flex-direction:column;}
+    .profile-card{padding:14px;}
+    .toolbar .btn, .toolbar .btn.secondary{flex:1 1 auto;}
+  }
+  /* ===== MOBILE: compact, lighter look ===== */
+  @media(max-width:600px){
+    body{padding:6px; font-size:14px;}
+    .board-frame{border-width:5px; padding:14px 10px 20px; border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.45), inset 0 0 30px rgba(0,0,0,.3);}
+    .board-frame::after{display:none;}
+    .header{margin-bottom:14px;}
+    .header h1{font-size:1.35rem; font-weight:400; letter-spacing:0;}
+    .header p{font-size:.74rem;}
+    .chalk-underline{width:70px; height:2px; margin-top:6px;}
+    .user-badge{font-size:.72rem; margin:-6px 0 12px;}
+    .btn{padding:8px 14px; font-size:.82rem; font-weight:500; border-radius:6px;}
+    .btn.small{padding:5px 10px; font-size:.74rem;}
+    .toolbar{gap:6px; margin-bottom:12px;}
+    .toolbar .btn, .toolbar .btn.secondary{flex:0 0 auto;}
+    .section-title{font-size:1.05rem; margin-bottom:8px;}
+    .quiz-title{font-size:1.15rem;}
+    .hint{font-size:.72rem;}
+    /* home */
+    .home-doors{gap:12px; margin-top:8px;}
+    .door{padding:16px 14px; border-radius:10px; flex-basis:100%;}
+    .door .icon{font-size:1.8rem; margin-bottom:4px;}
+    .door h2{font-size:1.15rem; margin-bottom:4px;}
+    .door p{font-size:.78rem; min-height:0; margin-bottom:12px;}
+    /* gate / modal */
+    .gate-box{padding:16px; margin:12px auto;}
+    .modal{padding:14px;}
+    .modal h3{font-size:1.1rem; margin-bottom:10px;}
+    .auth-tab{padding:5px 14px; font-size:.76rem;}
+    /* explorer */
+    .explorer{padding:10px;}
+    .crumbs{font-size:.8rem; padding:6px 8px; margin-bottom:10px;}
+    .grid{gap:8px;}
+    .item{min-height:100px; padding:10px 6px 4px; border-radius:10px; gap:3px;}
+    .ico{font-size:30px;}
+    .nm{font-size:.8rem; font-weight:500;}
+    .item .meta{font-size:.66rem;}
+    .icon-btn{font-size:14px; padding:3px 7px;}
+    .empty{padding:28px 8px; font-size:.82rem;}
+    .empty .big{font-size:2rem;}
+    /* quiz cards (admin) */
+    .quiz-card{padding:12px; gap:6px;}
+    .quiz-card h3{font-size:.92rem; font-weight:600;}
+    .code-box{font-size:.82rem; padding:4px 8px;}
+    .badge{font-size:.62rem;}
+    .bank-box{padding:10px;}
+    /* forms */
+    .field{margin-bottom:12px;}
+    .field label{font-size:.76rem; margin-bottom:4px;}
+    .field input, .field select, .field textarea, #codeInput, #pinInput, .modal input, .modal select, .modal textarea{padding:8px 10px !important; border-radius:6px;}
+    /* quiz attempt */
+    .q-card{padding:12px 12px; margin-bottom:10px; border-radius:8px;}
+    .q-num{font-size:.72rem; margin-bottom:4px;}
+    .q-text{font-size:.94rem; font-weight:500; margin-bottom:10px; line-height:1.45;}
+    .opt{padding:8px 10px; gap:8px; margin-bottom:6px; font-size:.88rem; border-radius:6px;}
+    .opt.selected{font-weight:500;}
+    .opt .letter{width:20px; height:20px; font-size:.66rem;}
+    .mark{font-size:.8rem;}
+    .explain{font-size:.78rem; padding:8px 10px;}
+    .passage-box{font-size:.92rem; line-height:2;}
+    .blank-select{font-size:.88rem;}
+    .qnav-row{gap:6px; margin-top:10px;}
+    .qnav-row .btn{padding:8px 12px;}
+    .palette-box{padding:10px;}
+    .palette-box h4{font-size:.7rem; margin-bottom:6px;}
+    .palette-grid{gap:4px; grid-template-columns:repeat(8,1fr); max-height:150px;}
+    .pnum{font-size:.66rem; border-radius:4px;}
+    .palette-legend{font-size:.66rem; flex-direction:row; gap:12px;}
+    .sticky-submit{padding:10px; font-size:.82rem;}
+    .timer-pill{font-size:.8rem; padding:4px 10px;}
+    /* result */
+    .score-banner{padding:12px; margin-bottom:12px; border-radius:10px;}
+    .score-banner .big{font-size:1.6rem;}
+    .score-banner div:last-child{font-size:.8rem;}
+    .res-stats{gap:6px; margin-bottom:12px;}
+    .stat-box{padding:8px 4px; border-radius:8px;}
+    .stat-num{font-size:1.1rem;}
+    .stat-label{font-size:.6rem;}
+    .fchip{padding:4px 10px; font-size:.72rem;}
+    .fchips{gap:6px; margin-bottom:8px;}
+    .rgrid{grid-template-columns:repeat(auto-fill,minmax(30px,1fr)); gap:4px; max-height:150px; margin-bottom:10px;}
+    .rn{font-size:.66rem; border-radius:4px;}
+    .st{font-size:.66rem; padding:1px 8px;}
+    .lb-details summary{font-size:.98rem;}
+    .lb-table{font-size:.72rem;}
+    .lb-table th{font-size:.62rem;}
+    .lb-table th, .lb-table td{padding:5px 5px;}
+    /* profile / history */
+    .profile-card{padding:10px 12px; gap:10px; margin-bottom:12px;}
+    .profile-avatar{width:40px; height:40px; font-size:1.2rem;}
+    .profile-name{font-size:1.05rem;}
+    .profile-sub{font-size:.68rem;}
+    .profile-stats{gap:6px; margin-bottom:14px;}
+    .hist-item{padding:9px 10px; margin-bottom:6px;}
+    .hist-item .name{font-size:.86rem; font-weight:600;}
+    .hist-item .sub{font-size:.68rem;}
+    .hist-score{font-size:.8rem;}
+    .rank-pill{font-size:.6rem;}
+    .site-footer{margin-top:16px; padding-top:10px; font-size:.64rem;}
+    .toast{font-size:.78rem; padding:8px 14px;}
+  }
+  @media print{
+    body>*:not(#print-area){display:none !important;}
+    body{background:#fff !important;}
+    #print-area{display:block !important; color:#000; font-family:Arial,sans-serif;}
+    #print-area h1{font-size:1.3rem;}
+    #print-area .p-q{margin-bottom:14px; page-break-inside:avoid;}
+    #print-area .p-opt{padding:4px 0;}
+    #print-area .p-correct{color:#0a6b2b; font-weight:700;}
+    #print-area .p-wrong{color:#b5231a; font-weight:700; text-decoration:underline;}
+  }
+
+  .site-footer{
+    margin-top:28px; padding-top:14px; border-top:1px dashed rgba(237,234,216,.2);
+    display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;
+    font-size:.72rem; color:var(--chalk-dim);
+  }
+  .footer-admin-btn{
+    background:transparent; border:1px solid rgba(237,234,216,.25); color:var(--chalk-dim);
+    padding:4px 10px; border-radius:6px; font-size:.7rem; opacity:.6; transition:opacity .15s ease;
+  }
+  .footer-admin-btn:hover{opacity:1; border-color:var(--chalk-yellow); color:var(--chalk-yellow);}
+  @media(max-width:480px){ .site-footer{justify-content:center; text-align:center;} }
+
+  .timer-pill{
+    margin-left:auto; font-family:var(--font-mono); font-weight:700; font-size:.95rem;
+    background:var(--board-dark); color:var(--chalk-yellow); border:1.5px solid var(--chalk-yellow);
+    padding:6px 14px; border-radius:20px; letter-spacing:1px;
+  }
+  .timer-pill.timer-warn{color:#fff; border-color:var(--pen-red); background:var(--pen-red); animation:timerPulse 1s infinite;}
+  @keyframes timerPulse{ 0%,100%{opacity:1;} 50%{opacity:.6;} }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="print-area"></div>
+<script>
+/* ---------------- backend: Supabase login + data ---------------- */
+// 1) Create a Supabase project, 2) run sql/schema.sql, 3) paste the two values below. (See SETUP.md)
+const SUPABASE_URL = 'PASTE_YOUR_SUPABASE_URL_HERE';
+const SUPABASE_ANON_KEY = 'PASTE_YOUR_SUPABASE_ANON_KEY_HERE';
+const CONFIGURED = /^https:\/\//.test(SUPABASE_URL) && !/^PASTE/.test(SUPABASE_ANON_KEY);
+const sb = (CONFIGURED && window.supabase)
+  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth:{ persistSession:true, autoRefreshToken:true } })
+  : null;
+const EMAIL_DOMAIN = 'quizboard.app';     // usernames become hidden emails like rohit@quizboard.app
+
+let sbStatus = { checked:true, ok:!!sb, error: sb ? null : 'SUPABASE_URL / SUPABASE_ANON_KEY not filled in (see SETUP.md).' };
+function dbErr(e){ return (e && (e.message || e.details || e.hint)) || String(e); }
+async function rpc(name, args){
+  const { data, error } = await sb.rpc(name, args || {});
+  if(error) throw error;
+  return data;
+}
+async function qry(builder){
+  const { data, error } = await builder;
+  if(error) throw error;
+  return data;
+}
+// PostgREST returns at most 1000 rows per request — page through when we may need more
+async function qryAll(make, pageSize){
+  pageSize = pageSize || 1000;
+  const out = [];
+  for(let from=0;; from+=pageSize){
+    const rows = await qry(make().range(from, from+pageSize-1));
+    out.push(...rows);
+    if(rows.length < pageSize) break;
+  }
+  return out;
+}
+
+/* ---------------- session ---------------- */
+const LS_ME = 'qb_me_v2';
+function readMe(){ try{ return JSON.parse(localStorage.getItem(LS_ME) || 'null'); }catch(e){ return null; } }
+function cacheMe(){
+  try{ localStorage.setItem(LS_ME, JSON.stringify({u:state.userKey, n:state.userName, a:state.isAdmin, c:state.memberSince, id:state.uid})); }catch(e){}
+}
+function clearMe(){ try{ localStorage.removeItem(LS_ME); }catch(e){} }
+function forgetUserCaches(){
+  state.bookmarks = null; state.bookmarksFor = null; state.bmAll = false; state.bmFiles = {};
+  state.seenByFile = {}; state.seenFor = null;
+  state.profileData = null; state.libGroups = null; state.profPractice = null;
+  state.liveCache = null; state.quizPre = {};
+}
+function authMsg(e){
+  const m = dbErr(e);
+  if(m==='EMAIL_CONFIRM') return 'Account created, but Supabase still wants email confirmation. Turn off "Confirm email" (see SETUP.md), then log in.';
+  if(/invalid login credentials/i.test(m)) return 'Wrong username or password.';
+  if(/already registered|already been registered|already exists/i.test(m)) return 'That username is already taken — switch to Log in, or pick a different username.';
+  if(/rate limit|too many/i.test(m)) return 'Too many tries — wait a minute and try again.';
+  if(/password.*(at least|short|weak)/i.test(m)) return 'Password must be at least 6 characters.';
+  if(/database error saving new user/i.test(m)) return 'Could not create the account — username must be 3-20 letters, numbers or _.';
+  if(/failed to fetch|network/i.test(m)) return 'No connection — check your internet.';
+  return m;
+}
+async function loadMe(){
+  const { data:{ session } } = await sb.auth.getSession();
+  if(!session){ state.userKey = ''; state.userName = ''; state.isAdmin = false; state.uid = null; clearMe(); return false; }
+  const p = await qry(sb.from('profiles').select('username,display_name,is_admin,created_at').eq('id', session.user.id).maybeSingle());
+  if(!p){ return false; }
+  state.uid = session.user.id; state.userKey = p.username; state.userName = p.display_name; state.isAdmin = !!p.is_admin;
+  state.memberSince = new Date(p.created_at).getTime();
+  cacheMe();
+  return true;
+}
+async function apiSignUp(username, pass, display){
+  const { data, error } = await sb.auth.signUp({ email: username+'@'+EMAIL_DOMAIN, password: pass, options:{ data:{ username, display_name: display } } });
+  if(error) throw error;
+  if(!data.session) throw new Error('EMAIL_CONFIRM');
+  await loadMe();
+}
+async function apiSignIn(username, pass){
+  const { error } = await sb.auth.signInWithPassword({ email: username+'@'+EMAIL_DOMAIN, password: pass });
+  if(error) throw error;
+  await loadMe();
+}
+async function apiSignOut(){
+  try{ await sb.auth.signOut(); }catch(e){}
+  clearMe();
+}
+async function apiChangePassword(oldPw, newPw){
+  const { error:e1 } = await sb.auth.signInWithPassword({ email: state.userKey+'@'+EMAIL_DOMAIN, password: oldPw });
+  if(e1) throw new Error('Current password is wrong');
+  const { error } = await sb.auth.updateUser({ password: newPw });
+  if(error) throw error;
+}
+async function apiChangeName(name){
+  await qry(sb.from('profiles').update({ display_name: name }).eq('id', state.uid));
+  state.userName = name; cacheMe();
+}
+
+
+/* ---------------- utils ---------------- */
+function uid(p){ return p+'_'+Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
+function genCode(){
+  const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s=''; for(let i=0;i<6;i++) s+=chars[Math.floor(Math.random()*chars.length)];
+  return s;
+}
+function fmtExp(s){return escapeHtml(String(s||'').replace(/\\n/g,'\n'));}
+function escapeHtml(s){
+  return String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function toast(msg){
+  let el = document.getElementById('toast');
+  if(el) el.remove();
+  el = document.createElement('div');
+  el.id='toast'; el.className='toast'; el.textContent=msg;
+  document.body.appendChild(el);
+  setTimeout(()=>el.remove(), 2600);
+}
+// small name-input popup (replaces browser prompt())
+function askName(title, value, okText, onOk){
+  const o = document.createElement('div');
+  o.className = 'overlay';
+  o.innerHTML = `<div class="modal"><h3>${escapeHtml(title)}</h3>
+    <input id="askNameInput" type="text" maxlength="80" value="${escapeHtml(value||'')}" autocomplete="off">
+    <div class="row"><button class="btn secondary" data-x>Cancel</button><button class="btn" data-ok>${escapeHtml(okText||'Save')}</button></div></div>`;
+  document.body.appendChild(o);
+  const inp = o.querySelector('#askNameInput');
+  const close = ()=>o.remove();
+  const submit = async ()=>{
+    const v = inp.value.trim();
+    if(!v){ toast('Enter a name'); return; }
+    close();
+    await onOk(v);
+  };
+  o.querySelector('[data-x]').onclick = close;
+  o.querySelector('[data-ok]').onclick = submit;
+  o.addEventListener('mousedown', e=>{ if(e.target===o) close(); });
+  inp.addEventListener('keydown', e=>{ if(e.key==='Enter') submit(); if(e.key==='Escape') close(); });
+  inp.focus(); inp.select();
+}
+
+/* ---------------- state ---------------- */
+let state = {
+  view:'home',
+  isAdmin:!!(readMe()||{}).a,
+  uid:(readMe()||{}).id||null,
+  memberSince:(readMe()||{}).c||null,
+  submitting:false,
+  libGroups:null,
+  adminSelectedFolder:null,   // current folder (null = root)
+  adminSelectedChapter:null,  // if set, the chapter "file" is open
+  createChapterId:null,
+  createUseSavedBank:false,
+  createExistingSourceName:null,
+  currentQuiz:null,
+  answers:{},
+  submitted:false,
+  currentQIndex:0,
+  attemptStart:null,
+  bookmarks:null,
+  bookmarksFor:null,
+  profileData:null,
+  quizCache:{},
+  libTab:'quizzes',
+  libNode:null,
+  libSearch:'',
+  libLimit:20,
+  lastTimeTaken:null,
+  reviewQ:0,
+  reviewFilter:'all',
+  timerInterval:null,
+  attemptDeadline:null,
+  bankCache:null,
+  userKey:(readMe()||{}).u||'',
+  userName:(readMe()||{}).n||'',
+  afterNameGate:null,
+  authMode:'login',
+  historyList:null
+};
+
+let structureCache = null;
+async function getStructure(fresh){
+  if(fresh) return fetchTree();
+  if(structureCache) return structureCache;
+  try{
+    const raw = localStorage.getItem('qb_tree');
+    if(raw){ structureCache = buildTree(JSON.parse(raw)); fetchTree().catch(()=>{}); return structureCache; }
+  }catch(e){}
+  return fetchTree();
+}
+function findNode(nodes, id){
+  for(let i=0;i<nodes.length;i++){
+    const n = nodes[i];
+    if(n.id===id) return {node:n, list:nodes, index:i};
+    if(n.type==='folder' && n.children){
+      const found = findNode(n.children, id);
+      if(found) return found;
+    }
+  }
+  return null;
+}
+function pathToNode(nodes, id, trail){
+  trail = trail || [];
+  for(const n of nodes){
+    const t = trail.concat([n]);
+    if(n.id===id) return t;
+    if(n.type==='folder' && n.children){
+      const found = pathToNode(n.children, id, t);
+      if(found) return found;
+    }
+  }
+  return null;
+}
+
+/* ---------------- render root ---------------- */
+function prefetchUser(){
+  if(!state.userKey || state._pf) return;
+  state._pf = (async()=>{
+    await Promise.all([ getStructure(), getLiveListCached(), ensureProfileData() ]);
+  })().catch(()=>{}).finally(()=>{ state._pf = null; });
+}
+async function getLiveListCached(){
+  const c = state.liveCache;
+  if(c && Date.now()-c.t < 30000) return c.list;
+  const list = await getLiveList();
+  state.liveCache = {t:Date.now(), list};
+  // warm up: the quiz itself + your bookmarks/seen for its file, so tapping Start is instant
+  state.quizPre = state.quizPre || {};
+  list.forEach(x=>{
+    const e = state.quizPre[x.id];
+    if(!e || Date.now()-e.t>300000) rpc('get_quiz',{p_code:x.id}).then(q=>{ if(q) state.quizPre[x.id] = {q, t:Date.now()}; }).catch(()=>{});
+    if(x.type==='mcq' && x.fileId){ loadSeenForFile(x.fileId).catch(()=>{}); loadBookmarksForFile(x.fileId).catch(()=>{}); }
+  });
+  return list;
+}
+let busyN = 0, busyTimer = null;
+function busy(on){
+  busyN = Math.max(0, busyN + (on?1:-1));
+  let el = document.getElementById('topbar');
+  if(!el){ el = document.createElement('div'); el.id = 'topbar'; document.body.appendChild(el); }
+  clearTimeout(busyTimer);
+  let sp = document.getElementById('spin');
+  if(!sp){ sp = document.createElement('div'); sp.id = 'spin'; document.body.appendChild(sp); }
+  if(busyN>0){ busyTimer = setTimeout(()=>{ el.classList.add('on'); sp.classList.add('on'); }, 250); }
+  else { el.classList.remove('on'); sp.classList.remove('on'); }
+}
+async function render(){
+  busy(true);
+  try{ await renderInner(); } finally { busy(false); }
+  if(state.userKey && ['home','browse','result'].includes(state.view)) setTimeout(prefetchUser, 300);
+}
+async function renderInner(){
+  const app = document.getElementById('app');
+  let inner = '';
+  if(state.view==='home') inner = renderHome();
+  else if(state.view==='name-gate') inner = renderNameGate();
+    else if(state.view==='admin') inner = await renderAdmin();
+  else if(state.view==='browse') inner = await renderBrowse();
+  else if(state.view==='attempt') inner = renderAttempt();
+  else if(state.view==='result') inner = renderResult();
+  else if(state.view==='profile') inner = await renderProfile();
+  else if(state.view==='library') inner = await renderLibrary();
+  else if(state.view==='admin-leaderboard') inner = renderAdminLeaderboardView();
+  else if(state.view==='admin-reset-password') inner = renderAdminResetPassword();
+  else if(state.view==='admin-restore') inner = renderAdminRestore();
+
+  app.innerHTML = `
+    <div class="board-frame">
+      <div class="header">
+        <h1>📋 Quiz Board</h1>
+        <p>Made for the group. Paste a JSON, create a quiz, share the code.</p>
+        <div class="chalk-underline"></div>
+      </div>
+      ${sbStatus.checked && !sbStatus.ok ? `
+        <div style="background:#5a2020;border:1px solid var(--pen-red);color:#fff;padding:12px 16px;border-radius:8px;margin-bottom:18px;font-size:.85rem;">
+          ⚠ <b>Not connected to Supabase</b> — nothing will save until this is fixed.<br>
+          Error: <code>${escapeHtml(sbStatus.error)}</code>
+        </div>` : ''}
+      ${state.userName && state.view!=='name-gate' ? `
+        <div class="user-badge">Logged in as <b style="cursor:pointer; text-decoration:underline dotted;" onclick="openProfile()">${escapeHtml(state.userName)}</b><button onclick="changeUserName()">logout</button></div>
+      ` : ''}
+      ${inner}
+      <div class="site-footer">
+        <span>© ${new Date().getFullYear()} Quiz Board · Made for the group</span>
+        <span>
+          <button class="footer-admin-btn" id="installBtn" onclick="installApp()" style="display:none; margin-right:6px;">📲 Install app</button>
+          ${state.isAdmin ? `<button class="footer-admin-btn" onclick="openAdmin()" title="Admin">⚙ Admin</button>` : ''}
+        </span>
+      </div>
+    </div>
+  `;
+  attachDynamicHandlers();
+}
+
+function goHome(){ clearAttemptTimer(); state.view='home'; state.currentQuiz=null; state.answers={}; state.submitted=false; state.createExistingSourceName=null; render(); }
+
+/* ---------------- HOME ---------------- */
+function renderHome(){
+  return `
+    <div class="home-doors">
+      <div class="door">
+        <span class="icon">📝</span>
+        <h2>Take a Quiz</h2>
+        <p>Have a code from Discord? Enter it to start the quiz.</p>
+        <button class="btn" onclick="openBrowse()">Take a Quiz</button>
+      </div>
+      <div class="door">
+        <span class="icon">👤</span>
+        <h2>My Profile</h2>
+        <p>Your login, and every quiz you've attempted with your scores.</p>
+        <button class="btn" onclick="openProfile()">Open Profile</button>
+      </div>
+    </div>
+  `;
+}
+
+/* ---------------- NAME GATE ---------------- */
+function requireName(next){
+  if(state.userKey){ next(); return; }
+  state.afterNameGate = next;
+  state.view = 'name-gate';
+  state.authMode = state.authMode || 'login';
+  render();
+}
+function setAuthMode(mode){ state.authMode = mode; render(); }
+function renderNameGate(){
+  const mode = state.authMode || 'login';
+  return `
+    <div class="gate-box">
+      <h2 class="section-title" style="text-align:center;">${mode==='login' ? 'Log in' : 'Sign up'}</h2>
+      <div class="auth-tabs">
+        <button class="auth-tab ${mode==='login'?'active':''}" onclick="setAuthMode('login')">Log in</button>
+        <button class="auth-tab ${mode==='signup'?'active':''}" onclick="setAuthMode('signup')">Sign up</button>
+      </div>
+      <p class="hint" style="text-align:center;">${mode==='login'
+        ? 'Enter your username and password.'
+        : 'Username must be unique (this is your login id). Display name is what shows on the leaderboard — two people can share the same display name.'}</p>
+      <input id="usernameInput" type="text" maxlength="24" placeholder="Username (unique, no spaces)" autocomplete="off"
+        onkeydown="if(event.key==='Enter') document.getElementById('${mode==='login'?'passInput':'displayInput'}').focus()">
+      ${mode==='signup' ? `<input id="displayInput" type="text" maxlength="30" placeholder="Display name (shown on leaderboard)" onkeydown="if(event.key==='Enter') document.getElementById('passInput').focus()">` : ''}
+      <input id="passInput" type="password" maxlength="60" placeholder="Password" onkeydown="if(event.key==='Enter') submitNameGate()">
+      <div id="authErr" class="preview-line err" style="text-align:center;"></div>
+      <div class="row" style="justify-content:center;">
+        <button class="btn" onclick="submitNameGate()">${mode==='login' ? 'Log in' : 'Create account'}</button>
+        <button class="btn secondary" onclick="state.afterNameGate=null; goHome();">Back</button>
+      </div>
+    </div>
+  `;
+}
+async function submitNameGate(){
+  const mode = state.authMode || 'login';
+  const errEl = document.getElementById('authErr');
+  errEl.textContent='';
+  if(!sb){ errEl.textContent = sbStatus.error; return; }
+
+  const username = document.getElementById('usernameInput').value.trim().toLowerCase();
+  const pass = document.getElementById('passInput').value;
+  if(!username){ errEl.textContent='Enter a username first'; return; }
+  if(!/^[a-z0-9_]{3,20}$/.test(username)){ errEl.textContent='Username: 3-20 letters, numbers or _ (no spaces)'; return; }
+  if(!pass){ errEl.textContent='Enter a password too'; return; }
+  let display = '';
+  if(mode==='signup'){
+    display = (document.getElementById('displayInput').value || '').trim();
+    if(!display){ errEl.textContent='Enter a display name too'; return; }
+    if(pass.length<6){ errEl.textContent='Password must be at least 6 characters'; return; }
+  }
+  busy(true);
+  try{
+    if(mode==='login'){ await apiSignIn(username, pass); }
+    else { await apiSignUp(username, pass, display); toast('Account created — welcome, '+display+'!'); }
+  }catch(e){ busy(false); errEl.textContent = authMsg(e); return; }
+  busy(false);
+  forgetUserCaches();
+  const next = state.afterNameGate;
+  state.afterNameGate = null;
+  if(next) next(); else render();
+}
+async function changeUserName(){
+  if(!confirm('Log out of "'+state.userName+'"?')) return;
+  busy(true);
+  await apiSignOut();
+  busy(false);
+  state.userKey = ''; state.userName = ''; state.isAdmin = false; state.uid = null;
+  forgetUserCaches();
+  goHome();
+}
+
+function openAdmin(){
+  requireName(()=>{
+    if(!state.isAdmin){ toast('Admin tools are only for admin accounts'); return; }
+    state.view='admin'; render();
+  });
+}
+function lockAdmin(){ goHome(); }
+function openBrowse(){ requireName(()=>{ state.view='browse'; render(); }); }
+function openProfile(){ requireName(()=>{ state.view='profile'; state.profileData=null; state.quizCache={}; render(); }); }
+
+/* ---------------- ADMIN GATE ---------------- */
+function renderAdminGate(){ return `<p class="hint">Admin tools open from an admin account.</p>`; }
+function submitPin(){}
+
+/* ---------------- ADMIN: FILE-MANAGER STYLE ---------------- */
+function sortNodes(list){
+  return list.slice().sort((a,b)=> a.type===b.type ? a.name.localeCompare(b.name) : (a.type==='folder' ? -1 : 1));
+}
+
+function adminGo(id){ state.adminSelectedChapter=null; state.adminSelectedFolder=id||null; render(); }
+function adminOpen(id, type){
+  if(type==='folder'){ state.adminSelectedFolder=id; state.adminSelectedChapter=null; }
+  else { state.adminSelectedChapter=id; }
+  render();
+}
+async function adminUp(){
+  const tree = await getStructure();
+  const target = state.adminSelectedChapter || state.adminSelectedFolder;
+  const path = target ? (pathToNode(tree, target)||[]) : [];
+  const parent = path.length>=2 ? path[path.length-2] : null;
+  adminGo(parent ? parent.id : null);
+}
+
+function saveBackupFile(obj, prefix){
+  const blob = new Blob([JSON.stringify(obj)], {type:'application/json'});
+  const a = document.createElement('a');
+  const d = new Date(); const pad = n=>String(n).padStart(2,'0');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${prefix||'quizboard-backup'}-${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+}
+async function downloadBackup(){
+  if(!sb){ toast('Not connected to Supabase'); return; }
+  busy(true);
+  try{
+    const data = await fetchBackupData();
+    saveBackupFile(data);
+    toast(`Backup saved — ${data.nodes.length} folders/files, ${data.quizzes.length} quizzes`);
+  }catch(e){ toast('Backup failed: '+dbErr(e)); }
+  finally{ busy(false); }
+}
+
+/* ---------------- RESTORE (separate screen on purpose) ---------------- */
+function openAdminRestore(){ restoreData = null; state.view = 'admin-restore'; render(); }
+function renderAdminRestore(){
+  return `
+    <div class="toolbar">
+      <button class="btn secondary small" onclick="state.view='admin'; render();">⟵ Back to Admin</button>
+    </div>
+    <div class="section-title">♻️ Restore from backup</div>
+    <p class="hint" style="margin-bottom:12px;">Choose a backup file made with the 💾 Backup button. Every record in the file is written back; if a record already exists it is <b>overwritten</b> with the backup's version. Records that are not in the file are left alone. Your current data is downloaded automatically as a safety copy first.</p>
+    <div class="field" style="max-width:420px;">
+      <label>Backup file (.json)</label>
+      <input type="file" id="restoreFile" accept=".json,application/json" onchange="onRestoreFile(this)">
+    </div>
+    <div id="restoreInfo" class="preview-line"></div>
+    <div id="restoreConfirm" style="display:none;">
+      <div class="field" style="max-width:420px;">
+        <label>Type RESTORE to confirm</label>
+        <input type="text" id="restoreWord" autocomplete="off" placeholder="RESTORE">
+      </div>
+      <div class="row"><button class="btn danger" id="restoreBtn" onclick="runRestore()">Restore now</button></div>
+    </div>
+  `;
+}
+async function onRestoreFile(inp){
+  const info = document.getElementById('restoreInfo'), conf = document.getElementById('restoreConfirm');
+  restoreData = null; conf.style.display = 'none'; info.className = 'preview-line'; info.textContent = '';
+  const f = inp.files && inp.files[0]; if(!f) return;
+  try{
+    let data = JSON.parse(await f.text());
+    let legacy = false;
+    if(data && data.app==='quiz-board' && Array.isArray(data.rows)){ data = legacyToV2(data.rows); legacy = true; }
+    else if(!data || data.app!=='quiz-board-v2' || !Array.isArray(data.nodes)) throw new Error('This is not a Quiz Board backup file');
+    if(!(data.nodes.length || data.quizzes.length)) throw new Error('The file has no folders or quizzes');
+    restoreData = data;
+    info.className = 'preview-line ok';
+    info.innerHTML = `✓ ${legacy?'Old-version backup, will be converted · ':''}${data.nodes.length} folders/files · ${data.banks.length} uploaded JSONs · ${data.quizzes.length} quizzes`
+      + (legacy ? '<br>Old attempts, profiles and bookmarks are not carried over — everyone starts fresh on the new login.' : '');
+    conf.style.display = '';
+  }catch(e){ info.className = 'preview-line err'; info.textContent = e.message || 'Could not read the file'; }
+}
+async function runRestore(){
+  if(!restoreData){ toast('Choose a backup file first'); return; }
+  if(document.getElementById('restoreWord').value.trim()!=='RESTORE'){ toast('Type RESTORE exactly to confirm'); return; }
+  const btn = document.getElementById('restoreBtn'); btn.disabled = true; btn.textContent = 'Restoring…';
+  try{
+    const current = await fetchBackupData();                 // safety copy of whatever is there right now
+    if(current.nodes.length || current.quizzes.length) saveBackupFile(current, 'quizboard-before-restore');
+    await applyRestore(restoreData);
+    await fetchTree(); state.liveCache = null;
+    toast(`Restored ${restoreData.nodes.length} folders/files and ${restoreData.quizzes.length} quizzes`);
+    restoreData = null; state.view = 'admin'; render();
+  }catch(e){ toast('Restore failed: '+dbErr(e)); btn.disabled = false; btn.textContent = 'Restore now'; }
+}
+
+async function renderAdmin(){
+  if(!state.isAdmin){ return `<div class="toolbar"><button class="btn secondary small" onclick="goHome()">⟵ Home</button></div><p class="hint">Admin tools are only for admin accounts.</p>`; }
+  const [tree, counts, liveNow] = await Promise.all([ getStructure(), apiQuizCounts(), getLiveList() ]);
+  state.adminCounts = counts;
+
+  // clean up stale selections (e.g. something got deleted)
+  if(state.adminSelectedChapter && !findNode(tree, state.adminSelectedChapter)) state.adminSelectedChapter = null;
+  if(state.adminSelectedFolder && !findNode(tree, state.adminSelectedFolder)) state.adminSelectedFolder = null;
+
+  const target = state.adminSelectedChapter || state.adminSelectedFolder;
+  const path = target ? (pathToNode(tree, target)||[]) : [];
+
+  const crumbs = [`<a onclick="adminGo(null)" class="${!path.length?'cur':''}">🏠 Root</a>`]
+    .concat(path.map((n,i)=>{
+      const last = i===path.length-1;
+      const icon = n.type==='folder' ? '' : '📄 ';
+      return `<span>›</span><a class="${last?'cur':''}" ${last?'':`onclick="adminGo('${n.id}')"`}>${icon}${escapeHtml(n.name)}</a>`;
+    })).join('');
+
+  let body = '';
+  let actionBtns = '';
+  if(state.adminSelectedChapter){
+    body = await renderChapterAdmin(state.adminSelectedChapter, tree);
+  } else {
+    let items;
+    if(state.adminSelectedFolder){
+      const f = findNode(tree, state.adminSelectedFolder);
+      items = sortNodes(f.node.children || []);
+    } else {
+      items = sortNodes(tree);
+    }
+    actionBtns = `
+      <button class="btn small" onclick="newFolderHere()">📁 New folder</button>
+      <button class="btn small" onclick="newChapterHere()">📄 New file</button>`;
+    body = items.length ? `<div class="grid">${items.map(n=>renderExplorerItem(n)).join('')}</div>`
+      : `<div class="empty"><span class="big">📂</span>This folder is empty.<br>Create a folder or a file to get started.</div>`;
+  }
+
+  const livePanel = liveNow.length ? `
+    <div class="live-panel">
+      <div class="live-title"><span class="live-dot"></span> Live now (${liveNow.length})</div>
+      <div class="live-chips">${liveNow.map(x=>`<span class="live-chip"><b>${escapeHtml(x.name)}</b> <code>${x.id}</code> <small>since ${liveSinceLabel(x.liveAt)}</small><button title="Remove from Live" onclick="unliveFromPanel('${x.id}')">✕</button></span>`).join('')}</div>
+    </div>` : '';
+  return `
+    <div class="toolbar">
+      <button class="btn secondary small" onclick="goHome()">⟵ Home</button>
+      ${path.length ? `<button class="btn secondary small" onclick="adminUp()">↑ Up</button>` : ''}
+      ${actionBtns}
+      <span class="sp"></span>
+      <button class="btn secondary small" onclick="downloadBackup()">💾 Backup</button>
+      <button class="btn secondary small" onclick="openAdminRestore()">♻️ Restore</button>
+      <button class="btn secondary small" onclick="openAdminResetPassword()">🔑 Reset Password</button>
+    </div>
+    ${livePanel}
+    <div class="explorer">
+      <div class="crumbs">${crumbs}</div>
+      ${body}
+    </div>
+  `;
+}
+
+function renderExplorerItem(n){
+  const isFolder = n.type==='folder';
+  const qn = (state.adminCounts||{})[n.id] || 0;
+  const meta = isFolder
+    ? `${(n.children||[]).length} item${(n.children||[]).length===1?'':'s'}`
+    : `${n.qcount ? n.qcount+' Qs · ' : ''}${qn} quiz${qn===1?'':'zes'}`;
+  return `
+    <div class="item" onclick="adminOpen('${n.id}','${n.type}')">
+      <div class="ico">${isFolder?'📁':'📄'}</div>
+      <div class="nm">${escapeHtml(n.name)}</div>
+      <div class="meta">${meta}</div>
+      <div class="acts">
+        <button class="icon-btn" title="Rename" onclick="event.stopPropagation(); renameNode('${n.id}')">✎</button>
+        <button class="icon-btn del" title="Delete" onclick="event.stopPropagation(); deleteNode('${n.id}')">🗑</button>
+      </div>
+    </div>`;
+}
+
+async function renderChapterAdmin(chapterId, tree){
+  const found = findNode(tree, chapterId);
+  if(!found) return `<p class="hint">File not found.</p>`;
+  const node = found.node;
+  const quizzes = await apiFileQuizzes(chapterId);
+  const bank = node.bankType ? {type:node.bankType} : null;
+  const liveIds = new Set(quizzes.filter(q=>q.isLive).map(q=>q.id));
+  const count = bank ? (node.qcount||0) : 0;
+  const isMcq = bank && bank.type==='mcq';
+  return `
+    <div class="toolbar">
+      <button class="btn secondary small" onclick="openFileModal(null,'${chapterId}')">⬆ ${bank ? 'Replace JSON' : 'Upload JSON'}</button>
+      <span class="sp"></span>
+      <button class="btn secondary small" onclick="renameNode('${chapterId}')">✎ Rename</button>
+      <button class="btn danger small" onclick="deleteNode('${chapterId}')">🗑 Delete</button>
+    </div>
+    ${bank ? `
+    <div class="bank-box">
+      <div class="bank-status">✓ ${count} ${isMcq?'question(s)':'blank(s)'} in this file · ${isMcq?'MCQ':'Cloze'}</div>
+      <div class="section-title" style="font-size:1.05rem;">➕ Create quiz</div>
+      <div class="field"><label>Quiz name</label><input type="text" id="qzName" placeholder="e.g. ${escapeHtml(node.name)} — Set 1"></div>
+      <div class="range-row">
+        ${isMcq ? `
+        <div class="field"><label>From question #</label><input type="number" id="rangeFrom" min="1" max="${count}" value="1"></div>
+        <div class="field"><label>To question #</label><input type="number" id="rangeTo" min="1" max="${count}" value="${count}"></div>` : ''}
+        <div class="field"><label>Time limit (min, optional)</label><input type="number" id="timeLimitInput" min="1" placeholder="No timer"></div>
+        <div class="field"><label>Negative marking (per wrong)</label>
+          <select id="negInput">
+            <option value="0">None</option>
+            <option value="0.25" selected>−0.25 (SSC)</option>
+            <option value="0.33">−0.33</option>
+            <option value="0.5">−0.5</option>
+            <option value="1">−1</option>
+          </select></div>
+      </div>
+      <label class="live-check"><input type="checkbox" id="goLiveInput"> 🔴 Make it live right away (shows under the code box for everyone)</label>
+      <div class="row" style="margin-top:14px;"><button class="btn" onclick="createQuizFromFile('${chapterId}')">Create Quiz</button></div>
+    </div>` : `
+    <div class="empty"><span class="big">⬆</span>This file has no questions yet.<br>Use “Upload JSON” above.</div>`}
+    ${quizzes.length ? `<div class="section-title" style="margin-top:6px;">Quizzes from this file</div><div class="card-grid">${quizzes.map(q=>renderAdminQuizCard(q, liveIds.has(q.id))).join('')}</div>` : ''}
+  `;
+}
+
+function renderAdminQuizCard(q, isLive){
+  return `
+    <div class="quiz-card ${isLive?'is-live':''}">
+      <span class="badge">${q.type==='cloze'?'Cloze':'MCQ'}</span>
+      <h3>${escapeHtml(q.name)}</h3>
+      <span class="meta">${q.count} question${q.count===1?'':'s'} · created ${new Date(q.createdAt).toLocaleDateString()}${q.timeLimitMinutes ? ` · ⏱ ${q.timeLimitMinutes} min` : ''}${q.negMarking ? ` · −${q.negMarking} / wrong` : ''}</span>
+      <div class="code-box">${q.id}</div>
+      <label class="live-toggle"><input type="checkbox" ${isLive?'checked':''} onchange="toggleLive('${q.id}')"><span class="sw"></span><span class="live-lbl">${isLive?'🔴 Live today — visible to everyone':'Live today'}</span></label>
+      <div class="actions">
+        <button class="btn small" onclick="copyShareText('${q.id}','${escapeHtml(q.name).replace(/'/g,"\\'")}')">Copy share text</button>
+        <button class="btn secondary small" onclick="viewAdminLeaderboard('${q.id}')">🏆 Leaderboard</button>
+        <button class="btn secondary small" onclick="downloadBlankPdf('${q.id}')">Blank PDF</button>
+        <button class="btn secondary small" onclick="downloadAnswerKeyPdf('${q.id}')">Answer Key PDF</button>
+        <button class="btn danger small" onclick="deleteQuiz('${q.id}')">Delete</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderAdminLeaderboardView(){
+  const quiz = state.adminLeaderboardQuiz;
+  if(!quiz) return `<p class="hint">No quiz selected.</p>`;
+  return `
+    <div class="toolbar">
+      <button class="btn secondary small" onclick="state.adminSelectedChapter='${quiz.chapterId}'; state.view='admin'; render();">⟵ Back to Admin</button>
+    </div>
+    <div class="quiz-title">${escapeHtml(quiz.name)} — Leaderboard</div>
+    ${(quiz.attempts||[]).length || (quiz.practiceAttempts||[]).length ? renderLeaderboard(quiz) : `<p class="hint">No attempts yet.</p>`}
+  `;
+}
+async function viewAdminLeaderboard(quizId){
+  busy(true);
+  try{
+    const [lb, meta] = await Promise.all([ rpc('leaderboard',{p_code:quizId}), qry(sb.from('quizzes').select('code,name,file_id').eq('code',quizId).maybeSingle()) ]);
+    if(!meta){ toast('Quiz not found'); return; }
+    state.adminLeaderboardQuiz = {id:meta.code, name:meta.name, chapterId:meta.file_id, attempts:lb.attempts, practiceAttempts:lb.practiceAttempts};
+    state.view = 'admin-leaderboard';
+  }catch(e){ toast('Could not load: '+dbErr(e)); return; }
+  finally{ busy(false); }
+  render();
+}
+
+/* ---------------- ADMIN: RESET USER PASSWORD ---------------- */
+function openAdminResetPassword(){ state.view = 'admin-reset-password'; render(); }
+function renderAdminResetPassword(){
+  return `
+    <div class="toolbar">
+      <button class="btn secondary small" onclick="state.view='admin'; render();">⟵ Back to Admin</button>
+    </div>
+    <div class="section-title">🔑 Reset a User's Password</div>
+    <p class="hint" style="margin-bottom:16px;">There's no self-serve "forgot password" — use this if someone gets locked out. Tell them their new password afterwards.</p>
+    <div class="field" style="max-width:360px;">
+      <label>Username (their login id, not display name)</label>
+      <input type="text" id="resetUsernameInput" placeholder="e.g. rohit123" autocomplete="off">
+    </div>
+    <div class="field" style="max-width:360px;">
+      <label>New password</label>
+      <input type="text" id="resetPasswordInput" placeholder="New password" autocomplete="off">
+    </div>
+    <div id="resetPwErr" class="preview-line err"></div>
+    <div class="row">
+      <button class="btn" onclick="submitAdminResetPassword()">Reset Password</button>
+    </div>
+  `;
+}
+async function submitAdminResetPassword(){
+  const errEl = document.getElementById('resetPwErr');
+  errEl.textContent = '';
+  const username = document.getElementById('resetUsernameInput').value.trim().toLowerCase();
+  const newPass = document.getElementById('resetPasswordInput').value;
+  if(!username){ errEl.textContent = 'Enter the username first'; return; }
+  if(newPass.length<6){ errEl.textContent = 'Password must be at least 6 characters'; return; }
+  if(!confirm(`Reset password for "@${username}"? They'll need to use the new password to log in next time.`)) return;
+  busy(true);
+  try{ await rpc('admin_reset_password', {p_username:username, p_password:newPass}); }
+  catch(e){ busy(false); errEl.textContent = /no such user/i.test(dbErr(e)) ? 'No account found with that username' : dbErr(e); return; }
+  busy(false);
+  toast(`Password reset for @${username}`);
+  document.getElementById('resetUsernameInput').value = '';
+  document.getElementById('resetPasswordInput').value = '';
+}
+
+/* ---------------- ADMIN: folder / chapter operations ---------------- */
+function newFolderHere(){ createFolder(state.adminSelectedFolder); }
+function newChapterHere(){ openFileModal(state.adminSelectedFolder); }
+
+function createFolder(parentId){
+  askName('New folder', '', 'Create', async name=>{
+    try{
+      await qry(sb.from('nodes').insert({type:'folder', name, parent_id: parentId||null}));
+      await fetchTree();
+    }catch(e){ toast('Could not create: '+dbErr(e)); return; }
+    toast('Folder created');
+    render();
+  });
+}
+
+async function renameNode(id){
+  const tree = await getStructure();
+  const found = findNode(tree, id);
+  if(!found) return;
+  askName('Rename', found.node.name, 'Save', async name=>{
+    try{ await qry(sb.from('nodes').update({name}).eq('id', id)); await fetchTree(); }
+    catch(e){ toast('Could not rename: '+dbErr(e)); return; }
+    render();
+  });
+}
+
+async function deleteNode(id){
+  const tree = await getStructure();
+  const found = findNode(tree, id);
+  if(!found) return;
+  const what = found.node.type==='folder' ? ' and everything inside it' : ' and all its quizzes';
+  if(!confirm(`Delete "${found.node.name}"${what}? This cannot be undone.`)) return;
+  const fileIds=[];
+  (function walk(n){ if(n.type==='chapter') fileIds.push(n.id); else if(n.children) n.children.forEach(walk); })(found.node);
+  const wasOpenPath = pathToNode(tree, id) || [];
+  busy(true);
+  try{
+    if(fileIds.length) await qry(sb.from('quizzes').delete().in('file_id', fileIds));
+    await qry(sb.from('nodes').delete().eq('id', id));
+    await fetchTree();
+  }catch(e){ busy(false); toast('Could not delete: '+dbErr(e)); return; }
+  busy(false);
+  const t2 = structureCache || [];
+  const parent = wasOpenPath.length>=2 ? wasOpenPath[wasOpenPath.length-2] : null;
+  if(state.adminSelectedChapter && !findNode(t2, state.adminSelectedChapter)){
+    state.adminSelectedChapter = null;
+    state.adminSelectedFolder = parent ? parent.id : null;
+  }
+  if(state.adminSelectedFolder && !findNode(t2, state.adminSelectedFolder)){
+    state.adminSelectedFolder = parent ? parent.id : null;
+  }
+  toast('Deleted');
+  render();
+}
+
+async function deleteQuiz(quizId){
+  if(!confirm('Delete this quiz?')) return;
+  try{ await qry(sb.from('quizzes').delete().eq('code', quizId)); }
+  catch(e){ toast('Could not delete: '+dbErr(e)); return; }
+  state.liveCache = null;
+  toast('Quiz deleted');
+  render();
+}
+
+function copyShareText(code, name){
+  const text = `📝 Quiz: ${name}\nCode: ${code}\nOpen the Quiz Board link and enter this code to attempt it!`;
+  navigator.clipboard ? navigator.clipboard.writeText(text).then(()=>toast('Share text copied')) : toast(text);
+}
+
+/* ---------------- FILE (question bank) + QUIZ CREATION ---------------- */
+const MCQ_EXAMPLE = `[
+  {
+    "question": "What is the capital of France?",
+    "options": ["Berlin", "Madrid", "Paris", "Rome"],
+    "correctIndex": 2,
+    "explanation": "Paris is the capital of France."
+  }
+]`;
+const CLOZE_EXAMPLE = `{
+  "passage": "The mitochondria is the ___1___ of the cell, and it produces ___2___.",
+  "blanks": [
+    { "options": ["nucleus", "powerhouse", "wall"], "correctIndex": 1, "explanation": "" },
+    { "options": ["ATP", "DNA", "RNA"], "correctIndex": 0, "explanation": "" }
+  ]
+}`;
+
+function parseBank(type, raw){
+  let parsed;
+  try{ parsed = JSON.parse(raw); }catch(e){ throw new Error('Invalid JSON: '+e.message); }
+  (function fix(o){ if(Array.isArray(o)) o.forEach(fix); else if(o && typeof o==='object'){ for(const k in o){ if(k==='explanation' && typeof o[k]==='string') o[k]=o[k].replace(/\\n/g,'\n'); else fix(o[k]); } } })(parsed);
+  if(type==='mcq'){
+    if(!Array.isArray(parsed) || !parsed.length) throw new Error('Expected a JSON array of questions');
+    parsed.forEach((q,i)=>{
+      if(!q.question || !Array.isArray(q.options) || typeof q.correctIndex!=='number')
+        throw new Error('Question '+(i+1)+' is missing question / options / correctIndex');
+    });
+    return {data:parsed, count:parsed.length};
+  }
+  if(!parsed.passage || !Array.isArray(parsed.blanks)) throw new Error('Need "passage" and "blanks" fields');
+  const tokens = (parsed.passage.match(/___(\d+)___/g)||[]).length;
+  if(tokens !== parsed.blanks.length) throw new Error(`Passage has ${tokens} blank marker(s) but "blanks" has ${parsed.blanks.length}`);
+  return {data:parsed, count:parsed.blanks.length};
+}
+
+// create a new file (name + JSON) or replace JSON of an existing file
+function openFileModal(parentId, fileId){
+  const o = document.createElement('div');
+  o.className = 'overlay';
+  o.innerHTML = `<div class="modal wide"><h3>${fileId ? 'Replace JSON' : '📄 New file'}</h3>
+    ${fileId ? '' : `<input id="fmName" type="text" maxlength="80" placeholder="File name e.g. Minerals" autocomplete="off" style="margin-bottom:10px;">`}
+    <select id="fmType"><option value="mcq">Standard MCQ</option><option value="cloze">Passage / Cloze test</option></select>
+    <textarea id="fmJson" placeholder="Paste your JSON here…"></textarea>
+    <div class="row" style="justify-content:flex-start; margin-top:8px;">
+      <input id="fmFile" type="file" accept=".json,application/json,text/plain" style="flex:1; min-width:0;">
+      <button class="btn secondary small" type="button" id="fmEx">Example</button>
+    </div>
+    <div class="example-box" id="fmExBox"></div>
+    <div class="preview-line" id="fmPrev"></div>
+    <div class="row"><button class="btn secondary" data-x>Cancel</button><button class="btn" data-ok>${fileId ? 'Replace' : 'Create file'}</button></div></div>`;
+  document.body.appendChild(o);
+  const $ = sel => o.querySelector(sel);
+  const close = ()=>o.remove();
+  const preview = ()=>{
+    const raw = $('#fmJson').value, pv = $('#fmPrev');
+    if(!raw.trim()){ pv.textContent=''; return; }
+    try{ const r = parseBank($('#fmType').value, raw); pv.className='preview-line'; pv.textContent = `✓ ${r.count} ${$('#fmType').value==='mcq'?'question(s)':'blank(s)'} found`; }
+    catch(e){ pv.className='preview-line err'; pv.textContent='⚠ '+e.message; }
+  };
+  const showEx = ()=>{ $('#fmExBox').textContent = $('#fmType').value==='cloze' ? CLOZE_EXAMPLE : MCQ_EXAMPLE; };
+  $('#fmJson').addEventListener('input', preview);
+  $('#fmType').addEventListener('change', ()=>{ showEx(); preview(); });
+  $('#fmEx').onclick = ()=>{ showEx(); $('#fmExBox').classList.toggle('open'); };
+  $('#fmFile').onchange = async e=>{
+    const f = e.target.files[0]; if(!f) return;
+    $('#fmJson').value = await f.text();
+    const nm = $('#fmName'); if(nm && !nm.value) nm.value = f.name.replace(/\.[^.]+$/, '');
+    preview();
+  };
+  $('[data-x]').onclick = close;
+  o.addEventListener('mousedown', e=>{ if(e.target===o) close(); });
+  $('[data-ok]').onclick = async ()=>{
+    const type = $('#fmType').value;
+    const name = fileId ? null : $('#fmName').value.trim();
+    if(!fileId && !name){ toast('Enter a file name'); return; }
+    let parsed;
+    try{ parsed = parseBank(type, $('#fmJson').value); }catch(e){ toast(e.message); return; }
+    busy(true);
+    try{
+      let nodeId = fileId;
+      if(!fileId){
+        const row = await qry(sb.from('nodes').insert({parent_id: parentId||null, type:'file', name, bank_type:type, qcount:parsed.count}).select('id').single());
+        nodeId = row.id;
+      } else {
+        await qry(sb.from('nodes').update({bank_type:type, qcount:parsed.count}).eq('id', fileId));
+      }
+      await qry(sb.from('banks').upsert({file_id:nodeId, type, data:parsed.data}));
+      await fetchTree();
+      close();
+      toast(fileId ? 'JSON replaced' : 'File created');
+      state.adminSelectedChapter = nodeId;
+      render();
+    }catch(e){ toast('Could not save — '+dbErr(e)); }
+    finally{ busy(false); }
+  };
+  $('#fmName') ? $('#fmName').focus() : $('#fmJson').focus();
+}
+
+// create a quiz straight from the open file's saved questions
+async function createQuizFromFile(chapterId){
+  const name = document.getElementById('qzName').value.trim();
+  if(!name){ toast('Give the quiz a name'); return; }
+  busy(true);
+  try{
+    const bank = await qry(sb.from('banks').select('type,data').eq('file_id', chapterId).maybeSingle());
+    if(!bank){ toast('Upload JSON to this file first'); return; }
+    const type = bank.type;
+    let content;
+    if(type==='mcq'){
+      const all = bank.data;
+      let from = parseInt(document.getElementById('rangeFrom').value,10) || 1;
+      let to = parseInt(document.getElementById('rangeTo').value,10) || all.length;
+      if(from<1) from=1;
+      if(to>all.length) to=all.length;
+      if(from>to){ toast('"From" must be less than or equal to "To"'); return; }
+      content = {type:'mcq', questions: all.slice(from-1,to).map(q=>({question:q.question, options:q.options, correctIndex:q.correctIndex, explanation:q.explanation||''}))};
+    } else {
+      content = {type:'cloze', passage:bank.data.passage, blanks:bank.data.blanks.map(b=>({options:b.options, correctIndex:b.correctIndex, explanation:b.explanation||''}))};
+    }
+    const count = type==='mcq' ? content.questions.length : content.blanks.length;
+    const tRaw = parseInt(document.getElementById('timeLimitInput').value,10);
+    const timeLimit = tRaw>0 ? tRaw : null;
+    const neg = parseFloat(document.getElementById('negInput').value) || 0;
+    const goLive = document.getElementById('goLiveInput');
+    const live = !!(goLive && goLive.checked);
+    let code = null;
+    for(let tries=0; tries<6 && !code; tries++){
+      const c = genCode();
+      const { error } = await sb.from('quizzes').insert({code:c, name, file_id:chapterId, type, count, time_limit_min:timeLimit, neg_marking:neg,
+        is_live:live, live_at: live ? new Date().toISOString() : null});
+      if(!error) code = c;
+      else if(error.code!=='23505') throw error;     // 23505 = code already used → try another
+    }
+    if(!code) throw new Error('Could not find a free code, try again');
+    const { error:e2 } = await sb.from('quiz_content').insert({code, content});
+    if(e2){ await sb.from('quizzes').delete().eq('code', code); throw e2; }
+    state.liveCache = null;
+    toast('Quiz created! Code: '+code);
+  }catch(e){ toast('Could not create quiz: '+dbErr(e)); return; }
+  finally{ busy(false); }
+  render();
+}
+
+/* ---------------- BOOKMARKS (per file, shared across all quizzes made from that file) ---------------- */
+// A question is identified by a hash of its text, so the same question is recognised in every quiz
+// created from the same file (1-10 today, 1-20 tomorrow) even though quizzes are separate copies.
+function qHash(str){
+  let h1=0xdeadbeef, h2=0x41c6ce57;
+  for(let i=0,ch;i<str.length;i++){ ch=str.charCodeAt(i); h1=Math.imul(h1^ch,2654435761); h2=Math.imul(h2^ch,1597334677); }
+  h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);
+  h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
+  return (4294967296*(2097151&h2)+(h1>>>0)).toString(36);
+}
+function qidOf(q){ return qHash(String(q.question||'').toLowerCase().replace(/\s+/g,' ').trim()); }
+
+async function loadBookmarks(force){
+  if(!state.userKey){ state.bookmarks = null; return []; }
+  if(!force && state.bmAll && state.bookmarksFor===state.userKey) return state.bookmarks;
+  const rows = await qryAll(()=>sb.from('bookmarks').select(BM_COLS).order('added_at',{ascending:false}).order('qid'));
+  const pending = (state.bookmarks||[]).filter(b=>b._pending);
+  state.bookmarks = rows.map(bmFromRow).concat(pending);
+  state.bookmarksFor = state.userKey; state.bmAll = true; state.bmFiles = {};
+  return state.bookmarks;
+}
+function isBookmarkedQ(q){
+  const fid = state.currentQuiz && state.currentQuiz.chapterId;
+  if(!fid || !state.bookmarks) return false;
+  const qid = qidOf(q);
+  return state.bookmarks.some(b=>b.fileId===fid && b.qid===qid);
+}
+function bmBtn(i){
+  const quiz = state.currentQuiz;
+  if(!quiz || quiz.type!=='mcq' || !quiz.chapterId || !state.userKey) return '';
+  const on = isBookmarkedQ(quiz.questions[i]);
+  return `<button type="button" class="bm-btn ${on?'on':''}" onclick="toggleBm(${i})" title="${on?'Remove bookmark':'Bookmark this question'}">${on?'★':'☆'}<span class="bm-txt">${on?'Bookmarked':'Bookmark'}</span></button>`;
+}
+async function persistBookmark(op, entry){
+  try{
+    if(op==='add'){
+      await qry(sb.from('bookmarks').upsert({user_id:state.uid, file_id:entry.fileId, qid:entry.qid, file_name:entry.fileName||'', question:entry.question,
+        options:entry.options, correct_index:entry.correctIndex, explanation:entry.explanation||'', added_at:new Date(entry.addedAt||Date.now()).toISOString()},
+        {onConflict:'user_id,file_id,qid'}));
+    } else {
+      await qry(sb.from('bookmarks').delete().eq('file_id', entry.fileId).eq('qid', entry.qid));
+    }
+    return true;
+  }catch(e){ console.error(e); return false; }
+}
+async function toggleBm(i){
+  const quiz = state.currentQuiz;
+  if(!quiz || quiz.type!=='mcq' || !quiz.chapterId || !state.userKey) return;
+  const q = quiz.questions[i], qid = qidOf(q), fid = quiz.chapterId;
+  if(!state.bookmarks) state.bookmarks = [];
+  const idx = state.bookmarks.findIndex(b=>b.fileId===fid && b.qid===qid);
+  if(idx>=0){
+    const was = state.bookmarks[idx];
+    state.bookmarks.splice(idx,1);   // instant UI
+    render(); toast('Bookmark removed');
+    if(!was._pending && !(await persistBookmark('remove', was))){ toast('Could not remove — check connection'); await loadBookmarks(true); render(); }
+    return;
+  }
+  const tree = structureCache || await getStructure();
+  const f = findNode(tree, fid);
+  const known = q.correctIndex!==undefined && q.correctIndex!==null;   // answers are only known after submitting
+  const entry = {fileId:fid, fileName: f ? f.node.name : '', qid, question:q.question, options:q.options, correctIndex: known ? q.correctIndex : null, explanation:q.explanation||'', addedAt:Date.now()};
+  if(!known) entry._pending = true;     // saved when the quiz is submitted
+  state.bookmarks.push(entry);
+  render(); toast(known ? '🔖 Bookmarked' : '🔖 Bookmarked — saved when you submit');
+  if(known && !(await persistBookmark('add', entry))){ toast('Could not save bookmark — check connection'); await loadBookmarks(true); render(); }
+}
+async function bmRemove(fileId, qid){
+  const entry = (state.bookmarks||[]).find(b=>b.fileId===fileId && b.qid===qid);
+  if(!entry) return;
+  state.bookmarks = state.bookmarks.filter(b=>b!==entry);
+  render();
+  if(!(await persistBookmark('remove', entry))){ toast('Could not remove — check connection'); await loadBookmarks(true); render(); }
+}
+
+// which questions (per file) this user has already been shown in a submitted quiz
+
+function buildPracticeQuiz(name, fileId, questions, srcQuizId, mode){
+  const base = {
+    id:'PRACTICE', name, type:'mcq', chapterId:fileId, attempts:[], timeLimitMinutes:null, negMarking:0,
+    practice:{fileId, srcQuizId: srcQuizId||null, mode: mode||'bookmarked', local:true},
+    questions: questions.map(q=>({question:q.question, options:q.options, correctIndex:q.correctIndex, explanation:q.explanation||''}))
+  };
+  return shuffleQuizForAttempt(base);
+}
+function beginAttempt(quiz, ready){
+  clearAttemptTimer();
+  dropPendingBookmarks();
+  state.currentQuiz = ready ? quiz : shuffleQuizForAttempt(quiz);
+  state.answers = {};
+  state.submitted = false;
+  state.submitting = false;
+  state.currentQIndex = 0;
+  state.attemptStart = Date.now();
+  if(state.currentQuiz.timeLimitMinutes){
+    state.attemptDeadline = Date.now() + state.currentQuiz.timeLimitMinutes*60000;
+  }
+  state.view = 'attempt';
+  render();
+}
+// all bookmarks of one file (used from the profile)
+async function startPractice(fileId){
+  requireName(async ()=>{
+    busy(true);
+    try{ await loadBookmarks(); }catch(e){ busy(false); toast('Could not load bookmarks: '+dbErr(e)); return; }
+    const tree = await getStructure();
+    busy(false);
+    const mine = state.bookmarks.filter(b=>b.fileId===fileId && !b._pending);
+    if(!mine.length){ toast('No bookmarks in this file'); return; }
+    const qs = mine.map(b=>({question:b.question, options:b.options, correctIndex:b.correctIndex, explanation:b.explanation}));
+    const f = findNode(tree, fileId);
+    beginAttempt(buildPracticeQuiz('🔖 '+(f ? f.node.name : (mine[0].fileName||'Bookmarks')), fileId, qs, null, 'bookmarked'), true);
+  });
+}
+// after a practice round: drill again, only on what is still bookmarked
+async function practiceAgain(){
+  const q = state.currentQuiz;
+  if(!q || !q.practice) return;
+  const fid = q.practice.fileId;
+  await loadBookmarks(true);
+  const keep = q.questions.filter(x=>state.bookmarks.some(b=>b.fileId===fid && b.qid===qidOf(x)));
+  if(!keep.length){ toast('No bookmarked questions left 🎉'); return; }
+  beginAttempt(buildPracticeQuiz(q.name, fid, keep, q.practice.srcQuizId, q.practice.mode), true);
+}
+function openModeDialog(quiz, info){
+  const total = quiz.questions.length;
+  const {smart, marked, newCount} = info;      // smart / marked = lists of question numbers (0-based)
+  const done = total - smart.length;
+  const o = document.createElement('div');
+  o.className = 'overlay';
+  o.innerHTML = `<div class="modal"><h3>🎯 Skip what you already did?</h3>
+    <p style="margin:0 0 6px; font-size:.9rem;"><b>${escapeHtml(quiz.name)}</b> has ${total} questions:</p>
+    <ul class="mode-list">
+      <li><b>${newCount}</b> new for you</li>
+      <li><b>${marked.length}</b> you bookmarked earlier</li>
+      <li><b>${done}</b> already done (not marked difficult)</li>
+    </ul>
+    <div class="mode-btns">
+      <button class="btn" data-smart>🎯 Bookmarked + new (${smart.length})</button>
+      ${marked.length>0 && marked.length<smart.length ? `<button class="btn secondary" data-only>🔖 Only bookmarked (${marked.length})</button>` : ''}
+      <button class="btn secondary" data-full>▶ Full quiz (${total})</button>
+      <button class="btn secondary" data-x>Cancel</button>
+    </div>
+    <p class="hint" style="margin-top:10px;">Full quiz counts on the leaderboard. The other two are practice rounds — not ranked, but they still count in your activity.</p></div>`;
+  document.body.appendChild(o);
+  const close = ()=>o.remove();
+  o.querySelector('[data-x]').onclick = close;
+  o.querySelector('[data-full]').onclick = ()=>{ close(); beginAttempt(quiz); };
+  o.querySelector('[data-smart]').onclick = ()=>{ close(); beginAttempt(buildServerPractice(quiz, smart, 'smart', '🎯 '+quiz.name+' — bookmarked + new'), true); };
+  const only = o.querySelector('[data-only]');
+  if(only) only.onclick = ()=>{ close(); beginAttempt(buildServerPractice(quiz, marked, 'bookmarked', '🔖 '+quiz.name+' — bookmarked'), true); };
+  o.addEventListener('mousedown', e=>{ if(e.target===o) close(); });
+}
+function bmFilesGrouped(tree){
+  // bookmarks grouped per file; files that no longer exist go to the "Other" bucket
+  const groups = {};
+  (state.bookmarks||[]).forEach(b=>{
+    const fid = findNode(tree, b.fileId) ? b.fileId : '__other';
+    (groups[fid] = groups[fid] || []).push(b);
+  });
+  return Object.keys(groups).map(fid=>{
+    const items = groups[fid].slice().sort((x,y)=>y.addedAt-x.addedAt);
+    return {fid, items, latest: items[0].addedAt};
+  }).sort((x,y)=>y.latest-x.latest);
+}
+function fileLabel(tree, fid, fallback){
+  if(fid==='__other') return 'Other (removed files)';
+  const f = findNode(tree, fid);
+  return f ? f.node.name : (fallback || 'Removed file');
+}
+function pathLabel(tree, fid){
+  if(fid==='__other') return 'Other';
+  const path = pathToNode(tree, fid);
+  return path ? path.map(n=>n.name).join(' › ') : 'Other';
+}
+function renderBmGroup(g, tree, open){
+  const items = g.items;
+  const practiceId = items[0].fileId;   // real file id (practice needs it, even for the "Other" bucket)
+  const name = g.fid==='__other' ? (items[0].fileName || 'Removed file') : fileLabel(tree, g.fid);
+  return `
+    <div class="hist-item hgroup ${open?'open':''}">
+      <div class="hg-top" onclick="toggleHistGroup(this)" style="cursor:pointer;">
+        <div class="hg-title"><div class="name">📄 ${escapeHtml(name)}</div><div class="sub">${items.length} bookmarked question${items.length===1?'':'s'}</div></div>
+      </div>
+      <div class="hist-actions hg-actions">
+        <button class="btn small" onclick="startPractice('${practiceId}')">🔖 Practice (${items.length})</button>
+        <button class="btn secondary small hg-toggle" onclick="toggleHistGroup(this)">Questions <span class="chev">▾</span></button>
+      </div>
+      <div class="hg-list">${items.map(b=>`
+        <div class="bm-row"><span class="bm-q">${escapeHtml(b.question)}</span><button class="icon-btn del" title="Remove bookmark" onclick="bmRemove('${b.fileId}','${b.qid}')">✕</button></div>`).join('')}
+      </div>
+    </div>`;
+}
+
+/* ---------------- LIVE QUIZZES (shown to everyone under the code box) ---------------- */
+async function getLiveList(){
+  const [rows, tree] = await Promise.all([ rpc('live_board'), getStructure() ]);
+  return (rows||[]).map(r=>{
+    const p = r.fileId ? pathToNode(tree, r.fileId) : null;
+    return Object.assign({}, r, {negMarking:Number(r.negMarking||0), path: p ? p.map(n=>n.name).join(' › ') : '', liveAt:r.liveAt || Date.now()});
+  });
+}
+function liveEntryFrom(q, chapterId, tree){
+  const path = pathToNode(tree, chapterId);
+  return {id:q.id, name:q.name, type:q.type, count:q.count, timeLimitMinutes:q.timeLimitMinutes||null, negMarking:q.negMarking||0,
+          path: path ? path.map(n=>n.name).join(' › ') : '', liveAt:Date.now()};
+}
+async function removeLive(ids){
+  if(!ids.length) return;
+  await qry(sb.from('quizzes').update({is_live:false}).in('code', ids));
+  state.liveCache = null;
+}
+async function toggleLive(quizId){
+  try{
+    const row = await qry(sb.from('quizzes').select('is_live').eq('code', quizId).maybeSingle());
+    if(!row){ toast('Quiz not found'); render(); return; }
+    const on = !row.is_live;
+    await qry(sb.from('quizzes').update({is_live:on, live_at: on ? new Date().toISOString() : null}).eq('code', quizId));
+    state.liveCache = null;
+    toast(on ? '🔴 Live — everyone can see it now' : 'Removed from Live');
+  }catch(e){ toast('Could not save — '+dbErr(e)); }
+  render();
+}
+async function unliveFromPanel(quizId){
+  try{ await removeLive([quizId]); toast('Removed from Live'); }catch(e){ toast('Could not save — '+dbErr(e)); }
+  render();
+}
+function copyCode(code){
+  const inp = document.getElementById('codeInput'); if(inp) inp.value = code;
+  if(navigator.clipboard) navigator.clipboard.writeText(code).then(()=>toast('Code '+code+' copied'), ()=>toast('Code: '+code));
+  else toast('Code: '+code);
+}
+function liveSinceLabel(ts){
+  const d = new Date(ts), t = new Date();
+  const same = d.toDateString()===t.toDateString();
+  return same ? 'today' : d.toLocaleDateString('en-IN',{day:'numeric',month:'short'});
+}
+
+/* ---------------- TAKE QUIZ (enter code) ---------------- */
+async function renderBrowse(){
+  const live = await getLiveListCached();
+  const done = {};   // quizId -> this user's best full attempt
+  live.forEach(x=>{ if(x.mine) done[x.id] = x.mine; });
+  const liveHtml = live.length ? `
+    <div class="live-box">
+      <div class="live-title"><span class="live-dot"></span> Live today <span class="hint" style="display:inline;">· tap a code to copy it</span></div>
+      <div class="lb-table-wrap"><table class="lb-table live-table">
+        <thead><tr><th>Quiz</th><th>Code</th><th></th></tr></thead>
+        <tbody>${live.map(x=>{
+          const d = done[x.id];
+          return `<tr>
+            <td>
+              <div class="lv-name">${escapeHtml(x.name)}</div>
+              <div class="lv-meta">${x.count} Q${x.timeLimitMinutes?` · ⏱ ${x.timeLimitMinutes} min`:''}${x.negMarking?` · −${x.negMarking}`:''}${x.path?` · ${escapeHtml(x.path)}`:''}</div>
+              ${d ? `<div class="lv-done">✓ Done · ${fmtMarks(d.score)}/${d.total}</div>` : ''}
+            </td>
+            <td><button type="button" class="code-chip" onclick="copyCode('${x.id}')" title="Copy code">${x.id}</button></td>
+            <td><button class="btn small" onclick="startQuiz('${x.id}')">${d?'🔁 Again':'▶ Start'}</button></td>
+          </tr>`;}).join('')}
+        </tbody></table></div>
+    </div>` : `<p class="hint" style="text-align:center; margin-top:22px;">No live quiz right now.</p>`;
+  return `
+    <div class="toolbar">
+      <button class="btn secondary small" onclick="goHome()">⟵ Home</button>
+    </div>
+    <div class="field" style="max-width:360px; margin:24px auto 0;">
+      <label style="text-align:center; display:block;">Enter the quiz code you were given</label>
+      <div class="row" style="justify-content:center;">
+        <input type="text" id="codeInput" placeholder="e.g. AB12CD" style="text-transform:uppercase; flex:1; padding:10px 12px; border-radius:7px; border:1px solid var(--card-border); background:var(--card-bg); color:var(--card-text);" onkeydown="if(event.key==='Enter') startQuizByCodeInput()">
+        <button class="btn" onclick="startQuizByCodeInput()">Go</button>
+      </div>
+      <p class="hint" style="text-align:center; margin-top:10px;">Ask the group admin for the code if you don't have one.</p>
+    </div>
+    ${liveHtml}
+  `;
+}
+
+/* ---------------- SHUFFLE ---------------- */
+function shuffleArray(arr){
+  const a = arr.slice();
+  for(let i=a.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i],a[j]] = [a[j],a[i]];
+  }
+  return a;
+}
+function shuffleQuizForAttempt(quiz){
+  const cloned = JSON.parse(JSON.stringify(quiz));
+  const perm = n => shuffleArray([...Array(n).keys()]);
+  const reorder = (it, keepO) => {
+    const ord = perm(it.options.length);
+    const r = Object.assign({}, it, {options: ord.map(k=>it.options[k]), _ord: ord});
+    if(it.correctIndex!==undefined && it.correctIndex!==null) r.correctIndex = ord.indexOf(it.correctIndex);
+    return r;
+  };
+  if(cloned.type==='mcq' && Array.isArray(cloned.questions)){
+    const base = cloned.questions.map((q,i)=>Object.assign({}, q, {_o: q._o!==undefined ? q._o : i}));
+    cloned.questions = shuffleArray(base).map(q=>reorder(q));
+  } else if(cloned.type==='cloze' && Array.isArray(cloned.blanks)){
+    cloned.blanks = cloned.blanks.map((b,i)=>reorder(Object.assign({}, b, {_o:i})));
+  }
+  return cloned;
+}
+
+function startQuizByCodeInput(){
+  const code = document.getElementById('codeInput').value.trim().toUpperCase();
+  if(!code){ toast('Enter a code'); return; }
+  startQuiz(code);
+}
+
+async function startQuiz(code){
+  requireName(async ()=>{
+    code = String(code||'').trim().toUpperCase();
+    busy(true);
+    let quiz;
+    try{
+      const pre = state.quizPre && state.quizPre[code];
+      quiz = (pre && Date.now()-pre.t < 300000) ? JSON.parse(JSON.stringify(pre.q)) : await rpc('get_quiz', {p_code:code});
+      if(quiz && quiz.type==='mcq' && quiz.chapterId){
+        const [seen] = await Promise.all([ loadSeenForFile(quiz.chapterId), loadBookmarksForFile(quiz.chapterId) ]);
+        const isMarked = q => state.bookmarks.some(b=>b.fileId===quiz.chapterId && b.qid===qidOf(q));
+        const marked = [], fresh = [], smart = [];
+        quiz.questions.forEach((q,i)=>{
+          const m = isMarked(q), n = !seen.has(qidOf(q));
+          if(m) marked.push(i); if(n) fresh.push(i); if(m||n) smart.push(i);
+        });
+        quiz.questions.forEach((q,i)=>{ q._o = i; });
+        // only worth asking when it would actually be a shorter, different quiz
+        if(smart.length>0 && smart.length<quiz.questions.length){
+          busy(false);
+          openModeDialog(quiz, {smart, marked, newCount: fresh.length});
+          return;
+        }
+      }
+    }catch(e){ busy(false); toast('Could not load the quiz: '+dbErr(e)); return; }
+    busy(false);
+    if(!quiz){ toast('No quiz found with that code'); return; }
+    beginAttempt(quiz);
+  });
+}
+
+/* ---------------- TIMER ---------------- */
+function clearAttemptTimer(){
+  if(state.timerInterval){ clearInterval(state.timerInterval); state.timerInterval=null; }
+  state.attemptDeadline = null;
+}
+function startAttemptTimer(){
+  if(state.timerInterval) return;
+  state.timerInterval = setInterval(tickAttemptTimer, 1000);
+  tickAttemptTimer();
+}
+function tickAttemptTimer(){
+  if(!state.attemptDeadline){ return; }
+  const remain = state.attemptDeadline - Date.now();
+  const el = document.getElementById('timerDisplay');
+  if(remain<=0){
+    if(el){ el.textContent='00:00'; }
+    clearInterval(state.timerInterval);
+    state.timerInterval = null;
+    toast("⏱ Time's up — auto-submitting");
+    if(state.view==='attempt') submitQuiz(true);
+    return;
+  }
+  if(el){
+    const mm = Math.floor(remain/60000);
+    const ss = Math.floor((remain%60000)/1000);
+    el.textContent = String(mm).padStart(2,'0')+':'+String(ss).padStart(2,'0');
+    el.classList.toggle('timer-warn', remain<=60000);
+  }
+}
+
+/* ---------------- ATTEMPT ---------------- */
+function goToQuestion(i){ state.currentQIndex = i; render(); }
+function renderAttempt(){
+  const quiz = state.currentQuiz;
+  if(!quiz) return `<p class="hint">No quiz loaded.</p>`;
+
+  if(quiz.type==='cloze'){
+    const body = `<div class="q-card"><div class="passage-box">${renderClozePassage(quiz, false)}</div></div>`;
+    const totalItems = quiz.blanks.length;
+    const answered = Object.keys(state.answers).length;
+    return `
+      <div class="toolbar">
+        <button class="btn secondary small" onclick="goHome()">⟵ Home</button>
+        ${quiz.timeLimitMinutes ? `<span class="timer-pill" id="timerDisplay">${formatRemaining()}</span>` : ''}
+      </div>
+      <div class="quiz-title">${escapeHtml(quiz.name)}</div>
+      <p class="hint" style="margin-bottom:16px;">Fill in each blank using the dropdown.</p>
+      ${body}
+      <div class="sticky-submit">
+        <span>${answered} / ${totalItems} answered</span>
+        <button class="btn" onclick="submitQuiz()">Submit Quiz</button>
+      </div>
+    `;
+  }
+
+  const total = quiz.questions.length;
+  if(state.currentQIndex > total-1) state.currentQIndex = total-1;
+  if(state.currentQIndex < 0) state.currentQIndex = 0;
+  const i = state.currentQIndex;
+  const q = quiz.questions[i];
+  const answered = Object.keys(state.answers).length;
+  const isLast = i === total-1;
+
+  const questionCard = `
+    <div class="q-card">
+      <div class="q-num" style="display:flex; justify-content:space-between; align-items:center; gap:8px;"><span>Question ${i+1} of ${total}</span>${bmBtn(i)}</div>
+      <div class="q-text">${fmtExp(q.question)}</div>
+      ${q.options.map((opt,oi)=>`
+        <div class="opt ${state.answers[i]===oi?'selected':''}" onclick="pickAnswer(${i},${oi})">
+          <span class="letter">${String.fromCharCode(65+oi)}</span>
+          <span>${fmtExp(opt)}</span>
+        </div>
+      `).join('')}
+    </div>
+  `;
+
+  const palette = `
+    <div class="palette-box">
+      <h4>Questions</h4>
+      <div class="palette-grid">
+        ${quiz.questions.map((_,qi)=>`<button type="button" class="pnum ${state.answers[qi]!==undefined?'answered':''} ${qi===i?'current':''} ${isBookmarkedQ(quiz.questions[qi])?'bm':''}" onclick="goToQuestion(${qi})">${qi+1}</button>`).join('')}
+      </div>
+      <div class="palette-legend">
+        <span><i class="legend-dot answered"></i> Answered</span>
+        <span><i class="legend-dot"></i> Not answered</span>
+      </div>
+      <div class="hint" style="margin-top:10px;">${answered} / ${total} answered</div>
+      <button class="btn small" style="width:100%; margin-top:10px;" onclick="submitQuiz()">Submit Quiz</button>
+    </div>
+  `;
+
+  return `
+    <div class="toolbar">
+      <button class="btn secondary small" onclick="goHome()">⟵ Home</button>
+      ${quiz.timeLimitMinutes ? `<span class="timer-pill" id="timerDisplay">${formatRemaining()}</span>` : ''}
+    </div>
+    <div class="quiz-title">${escapeHtml(quiz.name)}</div>
+    <p class="hint" style="margin-bottom:16px;">Choose the best option, then Save &amp; Next.</p>
+    <div class="attempt-layout">
+      <div class="attempt-main">
+        ${questionCard}
+        <div class="qnav-row">
+          <button class="btn secondary" ${i===0?'disabled':''} onclick="goToQuestion(${i-1})">⟵ Previous</button>
+          ${isLast
+            ? `<button class="btn" onclick="submitQuiz()">Submit Quiz</button>`
+            : `<button class="btn" onclick="goToQuestion(${i+1})">Save &amp; Next ⟶</button>`}
+        </div>
+      </div>
+      ${palette}
+    </div>
+  `;
+}
+
+function formatRemaining(){
+  if(!state.attemptDeadline) return '--:--';
+  const remain = Math.max(0, state.attemptDeadline - Date.now());
+  const mm = Math.floor(remain/60000);
+  const ss = Math.floor((remain%60000)/1000);
+  return String(mm).padStart(2,'0')+':'+String(ss).padStart(2,'0');
+}
+
+function renderClozePassage(quiz, showAnswers){
+  let idx = 0;
+  return quiz.passage.replace(/\\n/g,'\n').replace(/___(\d+)___/g, ()=>{
+    const blankIndex = idx; idx++;
+    const blank = quiz.blanks[blankIndex];
+    const selected = state.answers[blankIndex];
+    let cls = 'blank-select';
+    if(showAnswers){
+      if(selected===blank.correctIndex) cls += ' ok-blank'; else cls += ' bad-blank';
+    }
+    const opts = blank.options.map((o,oi)=>`<option value="${oi}" ${selected===oi?'selected':''}>${escapeHtml(o)}</option>`).join('');
+    const disabled = showAnswers ? 'disabled' : '';
+    return `<select class="${cls}" ${disabled} onchange="pickAnswer(${blankIndex}, parseInt(this.value,10))"><option value="" ${selected===undefined?'selected':''} disabled>choose</option>${opts}</select>`;
+  });
+}
+
+function pickAnswer(index, optionIndex){
+  state.answers[index] = optionIndex;
+  render();
+}
+
+function r2(n){ return Math.round(n*100)/100; }
+function fmtMarks(n){ return String(r2(n)); }
+function fmtTime(sec){
+  if(sec===undefined || sec===null || !isFinite(sec)) return '—';
+  sec = Math.max(0, Math.round(sec));
+  const m = Math.floor(sec/60), r = sec%60;
+  return m+':'+String(r).padStart(2,'0');
+}
+function computeScore(quiz, answers){
+  const items = quiz.type==='mcq' ? quiz.questions : quiz.blanks;
+  const total = items.length;
+  let correct = 0, wrong = 0;
+  items.forEach((q,i)=>{
+    const a = answers[i];
+    if(a===undefined) return;
+    if(a===q.correctIndex) correct++; else wrong++;
+  });
+  const neg = quiz.negMarking || 0;
+  const marks = r2(correct - wrong*neg);
+  return {correct, wrong, skipped: total-correct-wrong, total, neg, marks, pct: total ? Math.round((marks/total)*100) : 0};
+}
+
+/* ---- submissions are saved in the background so the result opens instantly ---- */
+
+
+async function submitQuiz(force){
+  const quiz = state.currentQuiz;
+  if(!quiz || state.submitting) return;
+  const items = quiz.type==='mcq' ? quiz.questions : quiz.blanks;
+  const total = items.length;
+  const answered = Object.keys(state.answers).length;
+  if(!force && answered < total){
+    if(!confirm(`You've only answered ${answered} of ${total}. Submit anyway?`)) return;
+  }
+  clearAttemptTimer();
+  let timeTaken = Math.min(Math.round((Date.now()-(state.attemptStart||Date.now()))/1000), quiz.timeLimitMinutes ? quiz.timeLimitMinutes*60 : Infinity);
+  const qids = quiz.type==='mcq' ? quiz.questions.map(qidOf) : null;
+  state.submitting = true; busy(true);
+  try{
+    if(quiz.practice && quiz.practice.local){
+      const sc = computeScore(quiz, state.answers);
+      if(state.userKey){
+        try{
+          await rpc('record_practice', {p_file_id:quiz.practice.fileId, p_name:quiz.name, p_correct:sc.correct, p_wrong:sc.wrong, p_total:sc.total,
+            p_time:timeTaken, p_mode:quiz.practice.mode, p_qids:qids, p_quiz_code:quiz.practice.srcQuizId||null});
+        }catch(e){ toast('Could not record this round: '+dbErr(e)); }
+      }
+    } else {
+      const answers = {};
+      Object.keys(state.answers).forEach(k=>{ const it = items[k]; if(it) answers[String(it._o)] = it._ord[state.answers[k]]; });
+      const args = {p_code: quiz.practice ? quiz.practice.srcQuizId : quiz.id, p_answers: answers, p_time: timeTaken, p_qids: qids};
+      if(quiz.practice){ args.p_practice = true; args.p_indices = quiz.practice.indices; args.p_mode = quiz.practice.mode; }
+      const res = await rpc('submit_attempt', args);
+      applyReview(quiz, res.review || {});
+      if(res.attempt && res.attempt.timeTaken!=null) timeTaken = res.attempt.timeTaken;
+    }
+  }catch(e){
+    state.submitting = false; busy(false);
+    if(quiz.timeLimitMinutes && state.attemptDeadline===null) state.attemptDeadline = Date.now()-1;
+    toast('Could not submit — '+dbErr(e)+'. Check your connection and tap Submit again.');
+    return;
+  }
+  state.submitting = false; busy(false);
+  if(quiz.chapterId && qids) markSeenLocal(quiz.chapterId, quiz.questions);
+  if(quiz.type==='mcq') persistPendingBookmarks(quiz).catch(()=>{});
+  state.profileData = null; state.libGroups = null; state.profPractice = null;     // history / ranks changed
+  quiz.attempts = [];
+  state.submitted = true;
+  state.lastTimeTaken = timeTaken;
+  state.reviewQ = 0;
+  state.reviewFilter = wrongFirst(quiz);
+  state.view = 'result';
+  render();
+  if(!quiz.practice) loadResultLb(quiz.id);
+}
+
+/* ---------------- RANKING helpers ---------------- */
+function cmpAttempts(a,b){
+  // 1) more marks  2) less time taken  3) earlier submission
+  const ta = a.timeTaken==null ? Infinity : a.timeTaken;
+  const tb = b.timeTaken==null ? Infinity : b.timeTaken;
+  return (b.score-a.score) || (ta===tb ? 0 : (ta<tb ? -1 : 1)) || (a.submittedAt-b.submittedAt);
+}
+function bestAttemptsRanked(quiz){
+  const attempts = quiz.attempts || [];
+  const bestByUser = {};
+  attempts.forEach(a=>{
+    const key = a.userKey || ('name:'+(a.userName||'Anonymous').toLowerCase());
+    const cur = bestByUser[key];
+    if(!cur || cmpAttempts(a,cur)<0) bestByUser[key]=a;
+  });
+  return Object.entries(bestByUser)
+    .map(([key,a])=>Object.assign({_key:key}, a))
+    .sort(cmpAttempts);
+}
+function getUserRankInQuiz(quiz, userKey){
+  if(!quiz) return null;
+  const ranked = bestAttemptsRanked(quiz);
+  const idx = ranked.findIndex(a=>a.userKey===userKey);
+  if(idx===-1) return null;
+  return {rank: idx+1, total: ranked.length};
+}
+
+/* ---------------- RESULT ---------------- */
+function renderPracticeList(quiz){
+  const list = quiz.practiceAttempts || [];
+  if(!list.length) return '';
+  const byUser = {};
+  list.forEach(a=>{
+    const k = a.userKey || ('name:'+(a.userName||'').toLowerCase());
+    const e = byUser[k] = byUser[k] || {latest:a, count:0};
+    e.count++; if(a.submittedAt>e.latest.submittedAt) e.latest = a;
+  });
+  const rows = Object.values(byUser).sort((x,y)=>y.latest.submittedAt-x.latest.submittedAt).map(e=>{
+    const a = e.latest;
+    const isMe = state.userKey && a.userKey===state.userKey;
+    return `<tr class="${isMe?'lb-row-me':''}">
+      <td>${escapeHtml(a.userName||'Anonymous')}${isMe?' (you)':''}</td>
+      <td style="white-space:nowrap;">${a.mode==='smart'?'🎯 Marked+new':'🔖 Marked'}${e.count>1?' ×'+e.count:''}</td>
+      <td>${fmtMarks(a.score)}/${a.total}</td>
+      <td>${fmtTime(a.timeTaken)}</td>
+      <td>${new Date(a.submittedAt).toLocaleDateString()}</td>
+    </tr>`;
+  }).join('');
+  return `<div class="practice-lb">
+    <div class="practice-lb-title">🎯 Practice rounds <span class="hint" style="display:inline;">· not ranked · ${Object.keys(byUser).length} player${Object.keys(byUser).length===1?'':'s'} · latest round shown</span></div>
+    <div class="lb-table-wrap"><table class="lb-table">
+      <thead><tr><th>Name</th><th>Round</th><th>Score</th><th>Time</th><th>Date</th></tr></thead>
+      <tbody>${rows}</tbody></table></div></div>`;
+}
+
+function renderLeaderboard(quiz, compact){
+  const attempts = quiz.attempts || [];
+  if(!attempts.length){
+    const only = renderPracticeList(quiz);
+    return only ? (compact==='bare' ? only : `<div class="q-card">${only}</div>`) : '';
+  }
+  const ranked = bestAttemptsRanked(quiz);
+  let show = ranked.map((a,idx)=>({a,idx}));
+  if(compact){
+    const top = show.slice(0,10);
+    const me = state.userKey ? show.find(x=>x.a.userKey===state.userKey) : null;
+    if(me && me.idx>=10) top.push(me);
+    show = top;
+  }
+  const rows = show.map(({a,idx})=>{
+    const isMe = state.userKey ? (a.userKey===state.userKey) : false;
+    const medal = idx===0?'🥇':idx===1?'🥈':idx===2?'🥉':'';
+    return `<tr class="${isMe?'lb-row-me':''}">
+      <td class="lb-rank">${medal||('#'+(idx+1))}</td>
+      <td>${escapeHtml(a.userName||'Anonymous')}${isMe?' (you)':''}</td>
+      <td>${fmtMarks(a.score)}/${a.total}</td>
+      <td>${fmtTime(a.timeTaken)}</td>
+      <td>${new Date(a.submittedAt).toLocaleDateString()}</td>
+    </tr>`;
+  }).join('');
+  const table = `<div class="lb-table-wrap"><table class="lb-table">
+        <thead><tr><th>Rank</th><th>Name</th><th>Score</th><th>Time</th><th>Date</th></tr></thead>
+        <tbody>${rows}</tbody></table></div>`;
+  if(compact==='bare') return table+renderPracticeList(quiz);
+  if(!compact){
+    return `<div class="q-card"><div class="section-title" style="font-size:1.1rem;">🏆 Leaderboard</div>${table}${renderPracticeList(quiz)}</div>`;
+  }
+  return `<details class="q-card lb-details" open>
+    <summary>🏆 Leaderboard <span class="hint" style="display:inline;">(${ranked.length} player${ranked.length===1?'':'s'}${ranked.length>10?' · top 10 shown':''})</span></summary>
+    ${table}${renderPracticeList(quiz)}</details>`;
+}
+
+/* ---------------- RESULT (summary + one-at-a-time review) ---------------- */
+function wrongFirst(quiz){
+  // open review on the wrong answers by default when there are any (most useful for learning)
+  if(quiz.type!=='mcq') return 'all';
+  const anyBad = quiz.questions.some((q,i)=>state.answers[i]!==undefined && state.answers[i]!==q.correctIndex);
+  return anyBad ? 'wrong' : 'all';
+}
+function reviewStatus(q, i){
+  const p = state.answers[i];
+  return p===undefined ? 'skip' : (p===q.correctIndex ? 'ok' : 'bad');
+}
+function reviewFilterList(quiz){
+  if(state.reviewFilter==='bookmarked') return quiz.questions.map((q,i)=>i).filter(i=>isBookmarkedQ(quiz.questions[i]));
+  const want = {all:null, wrong:'bad', correct:'ok', skipped:'skip'}[state.reviewFilter];
+  return quiz.questions.map((q,i)=>i).filter(i=>!want || reviewStatus(quiz.questions[i], i)===want);
+}
+async function reviewGo(i){
+  state.reviewQ = i;
+  await render();
+  const el = document.getElementById('reviewTop');
+  if(el) el.scrollIntoView({behavior:'smooth', block:'start'});
+}
+function reviewStep(d){
+  const quiz = state.currentQuiz;
+  const list = reviewFilterList(quiz);
+  const np = list.indexOf(state.reviewQ) + d;
+  if(np<0 || np>=list.length) return;
+  reviewGo(list[np]);
+}
+function setReviewFilter(f){
+  state.reviewFilter = f;
+  const list = reviewFilterList(state.currentQuiz);
+  state.reviewQ = list.length ? list[0] : 0;
+  render();
+}
+function reviewGridPick(i){
+  const quiz = state.currentQuiz;
+  if(state.reviewFilter!=='all' && !reviewFilterList(quiz).includes(i)) state.reviewFilter='all';
+  reviewGo(i);
+}
+
+function renderResult(){
+  const quiz = state.currentQuiz;
+  const title = escapeHtml(quiz.name);
+
+  if(quiz.type!=='mcq'){
+    const sc = computeScore(quiz, state.answers);
+    return `
+      <div class="toolbar"><button class="btn secondary small" onclick="goHome()">⟵ Home</button></div>
+      <div class="score-banner"><div class="big">${fmtMarks(sc.marks)} / ${sc.total}</div><div>${sc.pct}% — ${title}</div>
+        <div class="banner-sub">✓ ${sc.correct} · ✗ ${sc.wrong} · — ${sc.skipped}${sc.neg?` · −${sc.neg} per wrong`:''} · ⏱ ${fmtTime(state.lastTimeTaken)}</div></div>
+      ${renderLeaderboard(quiz, true)}
+      <div class="q-card"><div class="passage-box">${renderClozePassage(quiz, true)}</div>
+        ${quiz.blanks.map((b,i)=>b.explanation ? `<div class="explain">💡 Blank ${i+1}: ${fmtExp(b.explanation)}</div>`:'').join('')}
+      </div>
+      <div class="row" style="margin-top:16px;">
+        <button class="btn" onclick="downloadResultPdf()">Download PDF</button>
+        <button class="btn secondary" onclick="goHome()">Done</button>
+      </div>`;
+  }
+
+  const total = quiz.questions.length;
+  const sc = computeScore(quiz, state.answers);
+  const ok = sc.correct, bad = sc.wrong, skip = sc.skipped, pct = sc.pct;
+
+  const list = reviewFilterList(quiz);
+  if(list.length && !list.includes(state.reviewQ)) state.reviewQ = list[0];
+  const pos = list.indexOf(state.reviewQ);
+
+  const chip = (key,label,n)=>`<button type="button" class="fchip ${state.reviewFilter===key?'on':''}" onclick="setReviewFilter('${key}')">${label} <b>${n}</b></button>`;
+
+  const grid = quiz.questions.map((q,i)=>{
+    const st = reviewStatus(q,i);
+    const inFilter = list.includes(i);
+    return `<button type="button" class="rn ${st} ${inFilter?'':'dim'} ${i===state.reviewQ?'current':''}" onclick="reviewGridPick(${i})" title="Question ${i+1}">${i+1}</button>`;
+  }).join('');
+
+  let card = `<div class="empty" style="padding:30px 10px;">No questions in this filter 🎉</div>`;
+  if(list.length){
+    const qi = state.reviewQ, q = quiz.questions[qi], picked = state.answers[qi];
+    const st = reviewStatus(q, qi);
+    const stLabel = st==='ok' ? '<span class="st ok">✓ Correct</span>' : st==='bad' ? '<span class="st bad">✗ Wrong</span>' : '<span class="st skip">— Skipped</span>';
+    card = `
+      <div class="q-card" style="margin-bottom:10px;">
+        <div class="q-num" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <span>Question ${qi+1} of ${total}</span><span style="display:flex; align-items:center; gap:8px;">${stLabel}${bmBtn(qi)}</span>
+        </div>
+        <div class="q-text">${fmtExp(q.question)}</div>
+        ${q.options.map((opt,oi)=>{
+          let cls='opt';
+          if(oi===q.correctIndex) cls+=' correct';
+          else if(oi===picked) cls+=' wrong-picked';
+          return `<div class="${cls}" style="cursor:default;">
+            <span class="letter">${String.fromCharCode(65+oi)}</span>
+            <span>${fmtExp(opt)}</span>
+            ${oi===q.correctIndex ? '<span class="mark ok">✓ correct</span>' : (oi===picked?'<span class="mark bad">✗ your answer</span>':'')}
+          </div>`;
+        }).join('')}
+        ${q.explanation ? `<div class="explain">💡 ${fmtExp(q.explanation)}</div>` : ''}
+      </div>
+      <div class="qnav-row">
+        <button class="btn secondary" ${pos<=0?'disabled':''} onclick="reviewStep(-1)">⟵ Previous</button>
+        <span class="hint" style="align-self:center; margin:0;">${pos+1} of ${list.length}${state.reviewFilter!=='all'?' in this filter':''}</span>
+        <button class="btn" ${pos>=list.length-1?'disabled':''} onclick="reviewStep(1)">Next ⟶</button>
+      </div>`;
+  }
+
+  return `
+    <div class="toolbar">
+      <button class="btn secondary small" onclick="goHome()">⟵ Home</button>
+      <span class="sp"></span>
+      <button class="btn secondary small" onclick="downloadResultPdf()">⬇ PDF</button>
+    </div>
+    <div class="score-banner">
+      <div class="big">${fmtMarks(sc.marks)} / ${total}</div>
+      <div>${pct}% — ${title}</div>
+      ${sc.neg ? `<div class="banner-sub">${ok} correct − ${bad} × ${sc.neg} = ${fmtMarks(sc.marks)}</div>` : ''}
+    </div>
+    <div class="res-stats">
+      <div class="stat-box"><div class="stat-num" style="color:var(--pen-green);">${ok}</div><div class="stat-label">Correct</div></div>
+      <div class="stat-box"><div class="stat-num" style="color:var(--pen-red);">${bad}</div><div class="stat-label">Wrong</div></div>
+      <div class="stat-box"><div class="stat-num" style="color:var(--chalk-dim);">${skip}</div><div class="stat-label">Skipped</div></div>
+      <div class="stat-box"><div class="stat-num">${fmtTime(state.lastTimeTaken)}</div><div class="stat-label">Time taken</div></div>
+    </div>
+    <div id="resLb">${renderLeaderboard(quiz, true)}</div>
+    ${quiz.practice ? `<div class="practice-note">🎯 Practice round — not on the leaderboard (it still counts in your activity). Remove the bookmark of questions you now know, or ☆ new difficult ones, then tap <b>Practice again</b> to drill only those.</div>` : ''}
+    <div class="section-title" id="reviewTop" style="margin-top:8px;">🔍 Review answers</div>
+    <div class="fchips">
+      ${chip('all','All',total)}${chip('wrong','✗ Wrong',bad)}${chip('correct','✓ Correct',ok)}${chip('skipped','Skipped',skip)}${chip('bookmarked','🔖 Bookmarked',quiz.questions.filter(isBookmarkedQ).length)}
+    </div>
+    <div class="rgrid">${grid}</div>
+    ${card}
+    <div class="row" style="margin-top:16px;">
+      ${quiz.practice ? `<button class="btn" onclick="practiceAgain()">🔁 Practice again</button>` : ''}
+      ${quiz.practice && quiz.practice.srcQuizId ? `<button class="btn secondary" onclick="openLeaderboardDialog('${quiz.practice.srcQuizId}')">🏆 Leaderboard</button>` : ''}
+      <button class="btn" onclick="downloadResultPdf()">Download PDF</button>
+      <button class="btn secondary" onclick="goHome()">Done</button>
+    </div>
+  `;
+}
+
+/* ---------------- LEADERBOARD DIALOG (from profile) ---------------- */
+async function openLeaderboardDialog(quizId){
+  busy(true);
+  let quiz;
+  try{
+    const [lb, meta] = await Promise.all([ rpc('leaderboard',{p_code:quizId}), qry(sb.from('quizzes').select('code,name').eq('code',quizId).maybeSingle()) ]);
+    if(!meta){ busy(false); toast('Quiz not found — it may have been removed'); return; }
+    quiz = {id:quizId, name:meta.name, attempts:lb.attempts||[], practiceAttempts:lb.practiceAttempts||[]};
+  }catch(e){ busy(false); toast('Could not load: '+dbErr(e)); return; }
+  busy(false);
+  const ranked = bestAttemptsRanked(quiz);
+  const idx = state.userKey ? ranked.findIndex(a=>a.userKey===state.userKey) : -1;
+  const o = document.createElement('div');
+  o.className = 'overlay';
+  o.innerHTML = `<div class="modal wide">
+    <h3>🏆 ${escapeHtml(quiz.name)}</h3>
+    ${idx>=0 ? `<div class="lb-me">Your rank: <b>#${idx+1}</b> of ${ranked.length} &nbsp;·&nbsp; ${fmtMarks(ranked[idx].score)}/${ranked[idx].total} &nbsp;·&nbsp; ⏱ ${fmtTime(ranked[idx].timeTaken)}</div>` : ''}
+    ${ranked.length || (quiz.practiceAttempts||[]).length ? renderLeaderboard(quiz,'bare') : '<p class="hint">No attempts yet.</p>'}
+    <p class="hint" style="margin-top:10px;">Each player's best attempt counts · more marks first, then less time.</p>
+    <div class="row"><button class="btn secondary" data-x>Close</button><button class="btn" data-re>🔁 Reattempt</button></div>
+  </div>`;
+  document.body.appendChild(o);
+  const close = ()=>o.remove();
+  o.querySelector('[data-x]').onclick = close;
+  o.querySelector('[data-re]').onclick = ()=>{ close(); startQuiz(quizId); };
+  o.addEventListener('mousedown', e=>{ if(e.target===o) close(); });
+  document.addEventListener('keydown', function esc(e){ if(e.key==='Escape'){ close(); document.removeEventListener('keydown', esc); } });
+}
+
+/* ---------------- ACCOUNT SETTINGS (name / password) ---------------- */
+function accountModal(title, bodyHtml, okText, onOk){
+  const o = document.createElement('div');
+  o.className = 'overlay';
+  o.innerHTML = `<div class="modal"><h3>${title}</h3>${bodyHtml}
+    <div class="preview-line err" id="acctErr" style="margin-top:8px;"></div>
+    <div class="row"><button class="btn secondary" data-x>Cancel</button><button class="btn" data-ok>${okText}</button></div></div>`;
+  document.body.appendChild(o);
+  const close = ()=>o.remove();
+  const err = msg => { o.querySelector('#acctErr').textContent = msg; };
+  const okBtn = o.querySelector('[data-ok]');
+  const submit = async ()=>{
+    err('');
+    okBtn.disabled = true;
+    try{ const done = await onOk(o, err); if(done) close(); }
+    catch(e){ err(e.message || 'Something went wrong'); }
+    okBtn.disabled = false;
+  };
+  o.querySelector('[data-x]').onclick = close;
+  okBtn.onclick = submit;
+  o.addEventListener('mousedown', e=>{ if(e.target===o) close(); });
+  o.addEventListener('keydown', e=>{ if(e.key==='Enter') submit(); if(e.key==='Escape') close(); });
+  const first = o.querySelector('input'); if(first){ first.focus(); first.select && first.select(); }
+}
+
+function openChangeName(){
+  if(!state.userKey) return;
+  accountModal('✎ Change display name',
+    `<label>New display name (shown on leaderboards)</label>
+     <input id="newNameInput" type="text" maxlength="30" value="${escapeHtml(state.userName)}" autocomplete="off">`,
+    'Save', async (o, err)=>{
+      const name = o.querySelector('#newNameInput').value.trim();
+      if(!name){ err('Enter a name'); return false; }
+      if(name===state.userName){ err('That is already your display name'); return false; }
+      try{ await apiChangeName(name); }catch(e){ err('Could not save — '+dbErr(e)); return false; }
+      toast('Display name changed to '+name);
+      render();
+      return true;
+    });
+}
+
+function openChangePassword(){
+  if(!state.userKey) return;
+  accountModal('🔑 Change password',
+    `<label>Current password</label>
+     <input id="oldPw" type="password" maxlength="60" autocomplete="current-password">
+     <label>New password (min 6 characters)</label>
+     <input id="newPw" type="password" maxlength="60" autocomplete="new-password">
+     <label>Confirm new password</label>
+     <input id="newPw2" type="password" maxlength="60" autocomplete="new-password">`,
+    'Change password', async (o, err)=>{
+      const oldPw = o.querySelector('#oldPw').value;
+      const newPw = o.querySelector('#newPw').value;
+      const newPw2 = o.querySelector('#newPw2').value;
+      if(!oldPw){ err('Enter your current password'); return false; }
+      if(newPw.length<6){ err('New password must be at least 6 characters'); return false; }
+      if(newPw!==newPw2){ err('New passwords do not match'); return false; }
+      if(newPw===oldPw){ err('New password must be different from the current one'); return false; }
+      try{ await apiChangePassword(oldPw, newPw); }catch(e){ err(authMsg(e)); return false; }
+      toast('Password changed ✓');
+      return true;
+    });
+}
+
+/* ---------------- PROFILE ---------------- */
+/* ---- activity calendar helpers ---- */
+// quizzes submitted in a day -> shade. Edit these numbers to change the colour levels:
+// 1-3 quizzes = level 1, 4-5 = level 2, 6-7 = level 3, 8-9 = level 4, 10+ = level 5
+const CAL_LEVELS = [1,4,6,8,10];
+const CAL_WEEKS = 26;
+function dayKey(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function calLevel(n){ let lv=0; CAL_LEVELS.forEach((t,i)=>{ if(n>=t) lv=i+1; }); return lv; }
+function calToast(label,n){ toast(n ? `${n} quiz${n===1?'':'zes'} on ${label}` : `No quiz on ${label}`); }
+function computeStreaks(counts){
+  const today = new Date(); today.setHours(0,0,0,0);
+  const has = d => (counts[dayKey(d)]||0) > 0;
+  // current streak: counts back from today (or from yesterday if nothing yet today)
+  let cur = 0; const d = new Date(today);
+  if(!has(d)) d.setDate(d.getDate()-1);
+  while(has(d)){ cur++; d.setDate(d.getDate()-1); }
+  // longest streak
+  const keys = Object.keys(counts).filter(k=>counts[k]>0).sort();
+  let longest = 0, run = 0, prev = null;
+  keys.forEach(k=>{
+    const [y,m,dd] = k.split('-').map(Number);
+    const dt = new Date(y,m-1,dd);
+    if(prev && Math.round((dt-prev)/86400000)===1) run++; else run = 1;
+    if(run>longest) longest = run;
+    prev = dt;
+  });
+  return {current:cur, longest, activeDays:keys.length, today: counts[dayKey(today)]||0};
+}
+function renderCalendar(counts){
+  const today = new Date(); today.setHours(0,0,0,0);
+  const start = new Date(today);
+  start.setDate(start.getDate() - (CAL_WEEKS-1)*7);
+  start.setDate(start.getDate() - ((start.getDay()+6)%7)); // back to Monday
+  const cells = []; const months = [];
+  let lastMonth = -1, week = 0;
+  for(let d=new Date(start); d<=today; d.setDate(d.getDate()+1)){
+    const dow = (d.getDay()+6)%7;
+    if(dow===0){
+      week = Math.round((d-start)/(7*86400000));
+      if(d.getMonth()!==lastMonth){ months.push({week, name:d.toLocaleString('en',{month:'short'})}); lastMonth = d.getMonth(); }
+    }
+    const k = dayKey(d), n = counts[k]||0;
+    const label = d.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
+    cells.push(`<div class="cal-cell lv${calLevel(n)}" title="${n} quiz${n===1?'':'zes'} on ${label}" onclick="calToast('${label}',${n})"></div>`);
+  }
+  const weeks = week+1;
+  const legend = CAL_LEVELS.map((t,i)=>{
+    const next = CAL_LEVELS[i+1];
+    const txt = next ? (next-1>t ? t+'–'+(next-1) : String(t)) : t+'+';
+    return `<span class="cal-leg"><i class="cal-cell lv${i+1}"></i>${txt}</span>`;
+  }).join('');
+  return `
+    <div class="cal-wrap">
+      <div class="cal-scroll" id="calScroll">
+        <div class="cal-inner" style="--weeks:${weeks};">
+          <div class="cal-months">${months.map(m=>`<span style="left:calc(${m.week} * var(--cell-step));">${m.name}</span>`).join('')}</div>
+          <div class="cal-body">
+            <div class="cal-days"><span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span><span></span></div>
+            <div class="cal-grid">${cells.join('')}</div>
+          </div>
+        </div>
+      </div>
+      <div class="cal-legend"><span class="hint" style="margin:0;">Quizzes per day:</span><span class="cal-leg"><i class="cal-cell lv0"></i>0</span>${legend}</div>
+    </div>`;
+}
+async function toggleHistGroup(el){
+  const g = el.closest('.hgroup');
+  g.classList.toggle('open');
+  const code = g.dataset.code;
+  const box = g.querySelector('.hg-list');
+  if(code && box && !box.dataset.loaded && g.classList.contains('open')){
+    box.innerHTML = '<div class="hint">Loading…</div>';
+    try{
+      const list = await rpc('my_attempts', {p_code: code});
+      const grp = (state.profileData && state.profileData.groupList.concat(state.libGroups||[]).find(x=>x.id===code));
+      box.innerHTML = attRowsHtml(list, grp && grp.best);
+      box.dataset.loaded = '1';
+    }catch(e){ box.innerHTML = '<div class="hint">Could not load — tap again.</div>'; g.classList.remove('open'); }
+  }
+}
+
+/* ---- profile data (loaded once, reused by the profile and the library) ---- */
+async function ensureProfileData(force){
+  const d0 = state.profileData;
+  if(!force && d0 && d0.user===state.userKey) return d0;
+  if(force){ structureCache = null; state.libGroups = null; state.profPractice = null; }
+  const tz = (Intl.DateTimeFormat().resolvedOptions().timeZone) || 'Asia/Kolkata';
+  const [overview, recent, count, tree] = await Promise.all([
+    rpc('my_overview', {p_tz: tz}),
+    rpc('my_quiz_groups', {p_limit: PROFILE_RECENT_QUIZZES, p_offset: 0}),
+    rpc('my_quiz_count'),
+    getStructure(),
+    loadBookmarks(force)
+  ]);
+  state.profileData = {user:state.userKey, overview, tree, count, groupList: recent.map(g=>normGroup(g, tree))};
+  return state.profileData;
+}
+function renderGroupCard(g, tree, withPath){
+  const rankHtml = g.rank
+    ? `<span class="rank-pill ${g.rank<=3?'top3':''}">${g.rank<=3 ? (g.rank===1?'🥇 ':g.rank===2?'🥈 ':'🥉 ') : ''}#${g.rank} of ${g.players}</span>`
+    : `<span class="rank-pill">rank —</span>`;
+  const n = g.n, b = g.best;
+  return `
+    <div class="hist-item hgroup" data-code="${escapeHtml(g.id)}">
+      <div class="hg-top" ${n>1?'onclick="toggleHistGroup(this)" style="cursor:pointer;"':''}>
+        <div class="hg-title">
+          <div class="name">${escapeHtml(g.last.quizName)}</div>
+          ${withPath ? `<div class="sub path">📁 ${escapeHtml(pathLabel(tree, g.fileId))}</div>` : ''}
+          <div class="sub">${n} attempt${n===1?'':'s'} · last ${new Date(g.last.submittedAt).toLocaleDateString('en-IN',{day:'numeric',month:'short'})}</div>
+        </div>
+        ${rankHtml}
+      </div>
+      <div class="hg-stats">
+        <span class="hg-lbl">${n>1?'Best':'Score'}</span>
+        <span class="hg-chip main">${fmtMarks(b.score)}/${b.total}</span>
+        <span class="hg-chip">${b.pct}%</span>
+        ${b.timeTaken!=null?`<span class="hg-chip">⏱ ${fmtTime(b.timeTaken)}</span>`:''}
+      </div>
+      <div class="hist-actions hg-actions">
+        ${g.exists
+          ? `<button class="btn small" onclick="startQuiz('${g.id}')">🔁 Reattempt</button>
+             <button class="btn secondary small" onclick="openLeaderboardDialog('${g.id}')">🏆 Ranks</button>`
+          : `<span class="hint" style="margin:0; flex:1;">Quiz removed by admin</span>`}
+        ${n>1 ? `<button class="btn secondary small hg-toggle" onclick="toggleHistGroup(this)">Attempts <span class="chev">▾</span></button>` : ''}
+      </div>
+      ${n>1 ? `<div class="hg-list"></div>` : ''}
+    </div>`;
+}
+
+function renderPracticeGroup(g, tree){
+  const n = g.n, l = g.last;
+  const rows = attRowsHtml(g.list.slice(0,30), null);
+  return `
+    <div class="hist-item hgroup">
+      <div class="hg-top" ${n>1?'onclick="toggleHistGroup(this)" style="cursor:pointer;"':''}>
+        <div class="hg-title">
+          <div class="name">${escapeHtml(l.quizName)}</div>
+          <div class="sub path">📁 ${escapeHtml(pathLabel(tree, g.fileId))}</div>
+          <div class="sub">${n} round${n===1?'':'s'} · last ${new Date(l.submittedAt).toLocaleDateString('en-IN',{day:'numeric',month:'short'})}</div>
+        </div>
+        <span class="rank-pill">🎯 practice</span>
+      </div>
+      <div class="hg-stats">
+        <span class="hg-lbl">Last</span>
+        <span class="hg-chip main">${fmtMarks(l.score)}/${l.total}</span>
+        <span class="hg-chip">${l.pct}%</span>
+        ${l.timeTaken!=null?`<span class="hg-chip">⏱ ${fmtTime(l.timeTaken)}</span>`:''}
+      </div>
+      <div class="hist-actions hg-actions">
+        ${g.exists
+          ? `<button class="btn small" onclick="startQuiz('${g.id}')">🎯 Practice again</button>
+             <button class="btn secondary small" onclick="openLeaderboardDialog('${g.id}')">🏆 Ranks</button>`
+          : g.id ? `<span class="hint" style="margin:0; flex:1;">Quiz removed by admin</span>`
+                 : `<button class="btn small" onclick="startPractice('${g.fileId}')" ${g.fileId==='__other'?'style="display:none"':''}>🔖 Practice bookmarks</button>`}
+        ${n>1 ? `<button class="btn secondary small hg-toggle" onclick="toggleHistGroup(this)">Rounds <span class="chev">▾</span></button>` : ''}
+      </div>
+      ${n>1 ? `<div class="hg-list" data-loaded="1">${rows}</div>` : ''}
+    </div>`;
+}
+function profTab(t){ state.profTab = t; state.profPLimit = 5; render(); }
+function profMore(){ state.profPLimit = (state.profPLimit||5)+10; render(); }
+
+const PROFILE_RECENT_QUIZZES = 5;     // how many recent quizzes the profile page shows
+const PROFILE_RECENT_BOOKMARK_FILES = 3;   // how many bookmark files the profile page shows
+
+async function renderProfile(){
+  if(!state.userKey) return `<p class="hint">Not logged in.</p>`;
+  const ptab = state.profTab === 'practice' ? 'practice' : 'quizzes';
+  const d = await ensureProfileData();
+  const practiceList = await ensurePractice();
+  const {overview, tree, groupList} = d;
+  const attempted = overview.attempts, avgPct = overview.avgPct, bestPct = overview.bestPct;
+  const initial = state.userName.trim().charAt(0).toUpperCase();
+  const memberSince = state.memberSince ? new Date(state.memberSince).toLocaleDateString() : '—';
+  const counts = overview.days || {};
+  const st = computeStreaks(counts);
+
+  const recent = groupList;
+  const recentHtml = recent.length
+    ? recent.map(g=>renderGroupCard(g, tree, true)).join('')
+    : `<p class="hint">No quizzes attempted yet — take one and it'll show up here.</p>`;
+  const plimit = state.profPLimit || 5;
+  const pshown = practiceList.slice(0, plimit);
+  const practiceHtml = pshown.length
+    ? pshown.map(g=>renderPracticeGroup(g, tree)).join('') + (practiceList.length>pshown.length ? `<button class="btn secondary browse-btn" onclick="profMore()">Show more (${practiceList.length-pshown.length} left)</button>` : '')
+    : `<p class="hint">No practice rounds yet — pick 🎯 or 🔖 when you start a quiz and it'll show up here. Practice isn't ranked.</p>`;
+
+  const bmGroups = bmFilesGrouped(tree);
+  const bmTotal = (state.bookmarks||[]).length;
+  const bmHtml = bmGroups.length
+    ? bmGroups.slice(0, PROFILE_RECENT_BOOKMARK_FILES).map(g=>renderBmGroup(g, tree, false)).join('')
+    : `<p class="hint">No bookmarks yet — tap ☆ on a question while taking a quiz, or in the result review.</p>`;
+
+  return `
+    <div class="toolbar">
+      <button class="btn secondary small" onclick="goHome()">⟵ Home</button>
+    </div>
+    <div class="profile-card">
+      <div class="profile-avatar">${escapeHtml(initial)}</div>
+      <div class="profile-info">
+        <div class="profile-name">${escapeHtml(state.userName)}</div>
+        <div class="profile-sub">@${escapeHtml(state.userKey)}${state.isAdmin?' · 🛡 admin':''} · Member since ${memberSince}</div>
+      </div>
+      <button class="btn danger small" onclick="changeUserName()">Logout</button>
+      <div class="profile-actions">
+        <button class="btn secondary small" onclick="openChangeName()">✎ Change display name</button>
+        <button class="btn secondary small" onclick="openChangePassword()">🔑 Change password</button>
+      </div>
+    </div>
+    <div class="profile-stats">
+      <div class="stat-box"><div class="stat-num">${attempted}</div><div class="stat-label">Attempts</div></div>
+      <div class="stat-box"><div class="stat-num">${avgPct}%</div><div class="stat-label">Average score</div></div>
+      <div class="stat-box"><div class="stat-num">${bestPct}%</div><div class="stat-label">Best score</div></div>
+    </div>
+    <div class="section-title" style="margin-top:8px;">🔥 Activity</div>
+    <div class="res-stats">
+      <div class="stat-box"><div class="stat-num">${st.current}</div><div class="stat-label">Current streak (days)</div></div>
+      <div class="stat-box"><div class="stat-num">${st.longest}</div><div class="stat-label">Longest streak</div></div>
+      <div class="stat-box"><div class="stat-num">${st.activeDays}</div><div class="stat-label">Active days</div></div>
+      <div class="stat-box"><div class="stat-num">${st.today}</div><div class="stat-label">Quizzes today</div></div>
+    </div>
+    ${renderCalendar(counts)}
+    <div class="fchips" style="margin-top:14px;">
+      <button class="fchip ${ptab==='quizzes'?'on':''}" onclick="profTab('quizzes')">🕘 Quizzes <b>${d.count}</b></button>
+      <button class="fchip ${ptab==='practice'?'on':''}" onclick="profTab('practice')">🎯 Practice <b>${practiceList.length}</b></button>
+    </div>
+    ${ptab==='quizzes' ? `
+    <div class="section-title" style="margin-top:6px;">Recent quizzes <span class="hint" style="display:inline; margin-left:6px;">${d.count>recent.length ? `latest ${recent.length} of ${d.count}` : `${d.count} quiz${d.count===1?'':'zes'}`}</span></div>
+    ${recentHtml}
+    ${d.count ? `<button class="btn secondary browse-btn" onclick="openLibrary('quizzes')">📂 Browse all quizzes by file (${d.count})</button>` : ''}` : `
+    <div class="section-title" style="margin-top:6px;">Practice rounds <span class="hint" style="display:inline; margin-left:6px;">not ranked · ${practiceList.length} quiz${practiceList.length===1?'':'zes'}</span></div>
+    ${practiceHtml}`}
+    <div class="section-title" style="margin-top:18px;">🔖 Bookmarks <span class="hint" style="display:inline; margin-left:6px;">${bmTotal} question${bmTotal===1?'':'s'} · ${bmGroups.length} file${bmGroups.length===1?'':'s'}</span></div>
+    ${bmHtml}
+    ${bmGroups.length ? `<button class="btn secondary browse-btn" onclick="openLibrary('bookmarks')">📂 Browse all bookmarks by file (${bmGroups.length})</button>` : ''}
+  `;
+}
+
+/* ---------------- LIBRARY: all quizzes / bookmarks organised like the admin's folders & files ---------------- */
+function openLibrary(tab){
+  state.libTab = tab || 'quizzes'; state.libNode = null; state.libSearch = ''; state.libLimit = 20;
+  state.view = 'library'; render();
+}
+function libTab(t){ state.libTab = t; state.libNode = null; state.libSearch = ''; state.libLimit = 20; render(); }
+function libGo(id){ state.libNode = id || null; state.libSearch = ''; state.libLimit = 20; render(); }
+async function libMore(){ state.libLimit += 20; const el = document.getElementById('libBody'); if(el) el.innerHTML = await renderLibBody(); }
+let libTimer = null;
+function libSearchInput(v){
+  state.libSearch = v; state.libLimit = 20;
+  clearTimeout(libTimer);
+  libTimer = setTimeout(async ()=>{ const el = document.getElementById('libBody'); if(el) el.innerHTML = await renderLibBody(); }, 150);
+}
+function countNode(n, byFile){
+  if(n.type==='chapter') return (byFile[n.id]||[]).length;
+  return (n.children||[]).reduce((sum,c)=>sum+countNode(c, byFile), 0);
+}
+async function renderLibrary(){
+  if(!state.userKey) return `<p class="hint">Not logged in.</p>`;
+  const d = await ensureProfileData();
+  const tab = state.libTab;
+  const bmTotal = (state.bookmarks||[]).length;
+  return `
+    <div class="toolbar">
+      <button class="btn secondary small" onclick="state.view='profile'; render();">⟵ Profile</button>
+    </div>
+    <div class="fchips">
+      <button class="fchip ${tab==='quizzes'?'on':''}" onclick="libTab('quizzes')">📝 Quizzes <b>${d.count}</b></button>
+      <button class="fchip ${tab==='bookmarks'?'on':''}" onclick="libTab('bookmarks')">🔖 Bookmarks <b>${bmTotal}</b></button>
+    </div>
+    <input id="libSearch" class="lib-search" type="search" autocomplete="off" placeholder="${tab==='quizzes'?'Search quiz, file or folder name…':'Search bookmarked questions or file name…'}" value="${escapeHtml(state.libSearch)}" oninput="libSearchInput(this.value)">
+    <div id="libBody">${await renderLibBody()}</div>
+  `;
+}
+async function renderLibBody(){
+  const d = state.profileData; if(!d) return '';
+  const GL = state.libTab==='quizzes' ? await ensureLibGroups() : [];
+  const tree = d.tree, tab = state.libTab, q = (state.libSearch||'').trim().toLowerCase();
+
+  // items grouped per file
+  const byFile = {};
+  let bmGroups = [];
+  if(tab==='quizzes'){
+    GL.forEach(g=>{ (byFile[g.fileId] = byFile[g.fileId] || []).push(g); });
+  } else {
+    bmGroups = bmFilesGrouped(tree);
+    bmGroups.forEach(g=>{ byFile[g.fid] = g.items; });
+  }
+  const unit = n => tab==='quizzes' ? `${n} quiz${n===1?'':'zes'}` : `${n} bookmark${n===1?'':'s'}`;
+  const moreBtn = (shown,total)=> total>shown ? `<button class="btn secondary browse-btn" onclick="libMore()">Show ${Math.min(20,total-shown)} more (${total-shown} left)</button>` : '';
+
+  // ---- search: flat results across everything
+  if(q){
+    if(tab==='quizzes'){
+      const hits = GL.filter(g=> g.last.quizName.toLowerCase().includes(q) || pathLabel(tree,g.fileId).toLowerCase().includes(q));
+      if(!hits.length) return `<div class="empty"><span class="big">🔍</span>No quiz matches “${escapeHtml(state.libSearch)}”.</div>`;
+      const shown = hits.slice(0, state.libLimit);
+      return `<div class="hint" style="margin:6px 0;">${hits.length} match${hits.length===1?'':'es'}</div>${shown.map(g=>renderGroupCard(g, tree, true)).join('')}${moreBtn(shown.length, hits.length)}`;
+    }
+    const out = [];
+    bmGroups.forEach(g=>{
+      const fileMatch = fileLabel(tree, g.fid, g.items[0].fileName).toLowerCase().includes(q);
+      const items = fileMatch ? g.items : g.items.filter(b=>b.question.toLowerCase().includes(q));
+      if(items.length) out.push(renderBmGroup({fid:g.fid, items}, tree, true));
+    });
+    return out.length ? out.join('') : `<div class="empty"><span class="big">🔍</span>No bookmark matches “${escapeHtml(state.libSearch)}”.</div>`;
+  }
+
+  // ---- browse by folder / file
+  let nodeId = state.libNode;
+  let node = null;
+  if(nodeId && nodeId!=='__other'){ const f = findNode(tree, nodeId); if(f) node = f.node; else { nodeId = state.libNode = null; } }
+  const path = node ? (pathToNode(tree, nodeId)||[]) : [];
+  const crumbs = [`<a onclick="libGo(null)" class="${!nodeId?'cur':''}">🏠 All</a>`]
+    .concat(nodeId==='__other'
+      ? [`<span>›</span><a class="cur">Other</a>`]
+      : path.map((n,i)=>`<span>›</span><a class="${i===path.length-1?'cur':''}" ${i===path.length-1?'':`onclick="libGo('${n.id}')"`}>${n.type==='folder'?'':'📄 '}${escapeHtml(n.name)}</a>`)).join('');
+  const crumbHtml = `<div class="crumbs">${crumbs}</div>`;
+
+  const isFile = nodeId==='__other' || (node && node.type==='chapter');
+  if(isFile){
+    const items = byFile[nodeId] || [];
+    if(!items.length) return crumbHtml+`<div class="empty"><span class="big">📭</span>Nothing here yet.</div>`;
+    if(tab==='quizzes'){
+      const shown = items.slice(0, state.libLimit);
+      return crumbHtml + shown.map(g=>renderGroupCard(g, tree, false)).join('') + moreBtn(shown.length, items.length);
+    }
+    return crumbHtml + renderBmGroup({fid:nodeId, items}, tree, true);
+  }
+
+  const children = sortNodes(node ? (node.children||[]) : tree)
+    .map(n=>({n, c:countNode(n, byFile)})).filter(x=>x.c>0);
+  if(!nodeId && (byFile['__other']||[]).length) children.push({n:{id:'__other', type:'chapter', name:'Other (removed files)'}, c:byFile['__other'].length});
+  if(!children.length) return crumbHtml+`<div class="empty"><span class="big">📭</span>${tab==='quizzes'?'No quizzes attempted yet.':'No bookmarks yet.'}</div>`;
+  return crumbHtml + `<div class="grid">${children.map(({n,c})=>`
+    <div class="item" onclick="libGo('${n.id}')">
+      <div class="ico">${n.type==='folder'?'📁':'📄'}</div>
+      <div class="nm">${escapeHtml(n.name)}</div>
+      <div class="meta">${unit(c)}</div>
+    </div>`).join('')}</div>`;
+}
+
+/* ---------------- PDF (print) ---------------- */
+function printNow(html, title){
+  const area = document.getElementById('print-area');
+  area.innerHTML = `<h1>${escapeHtml(title)}</h1>${html}`;
+  window.print();
+}
+
+async function downloadBlankPdf(quizId){
+  let quiz; try{ quiz = await fetchFullQuiz(quizId); }catch(e){ toast('Could not load — '+dbErr(e)); return; }
+  if(!quiz){ toast('Quiz not found'); return; }
+  let html='';
+  if(quiz.type==='mcq'){
+    html = quiz.questions.map((q,i)=>`
+      <div class="p-q"><b>${i+1}. ${fmtExp(q.question)}</b><br>
+      ${q.options.map((o,oi)=>`<div class="p-opt">${String.fromCharCode(65+oi)}. ${fmtExp(o)}</div>`).join('')}
+      </div>`).join('');
+  } else {
+    html = `<p>${quiz.passage.replace(/\\n/g,'\n').replace(/___(\d+)___/g,'______')}</p>`;
+  }
+  printNow(html, quiz.name);
+}
+
+async function downloadAnswerKeyPdf(quizId){
+  let quiz; try{ quiz = await fetchFullQuiz(quizId); }catch(e){ toast('Could not load — '+dbErr(e)); return; }
+  if(!quiz){ toast('Quiz not found'); return; }
+  let html='';
+  if(quiz.type==='mcq'){
+    html = quiz.questions.map((q,i)=>`
+      <div class="p-q"><b>${i+1}. ${fmtExp(q.question)}</b><br>
+      <div class="p-opt p-correct">Answer: ${escapeHtml(q.options[q.correctIndex])}</div>
+      ${q.explanation ? `<div style="white-space:pre-line"><i>${fmtExp(q.explanation)}</i></div>` : ''}
+      </div>`).join('');
+  } else {
+    let idx=0;
+    const passageHtml = quiz.passage.replace(/\\n/g,'\n').replace(/___(\d+)___/g, ()=>{
+      const b = quiz.blanks[idx]; idx++;
+      return `<span class="p-correct">${escapeHtml(b.options[b.correctIndex])}</span>`;
+    });
+    html = `<div class="p-q">${passageHtml}</div>
+      ${quiz.blanks.map((b,i)=>b.explanation ? `<div style="white-space:pre-line"><i>Blank ${i+1}: ${fmtExp(b.explanation)}</i></div>` : '').join('')}`;
+  }
+  printNow(html, quiz.name + ' — Answer Key');
+}
+
+function downloadResultPdf(){
+  const quiz = state.currentQuiz;
+  let correct=0, total=0, html='';
+  if(quiz.type==='mcq'){
+    total = quiz.questions.length;
+    html = quiz.questions.map((q,i)=>{
+      const picked = state.answers[i];
+      if(picked===q.correctIndex) correct++;
+      return `<div class="p-q"><b>${i+1}. ${fmtExp(q.question)}</b><br>
+        ${q.options.map((o,oi)=>{
+          let cls = oi===q.correctIndex ? 'p-correct' : (oi===picked ? 'p-wrong':'');
+          return `<div class="p-opt ${cls}">${String.fromCharCode(65+oi)}. ${fmtExp(o)}${oi===q.correctIndex?' (correct)':''}${oi===picked && picked!==q.correctIndex?' (your answer)':''}</div>`;
+        }).join('')}
+        ${q.explanation?`<div style="white-space:pre-line"><i>${fmtExp(q.explanation)}</i></div>`:''}
+      </div>`;
+    }).join('');
+  } else {
+    total = quiz.blanks.length;
+    quiz.blanks.forEach((b,i)=>{ if(state.answers[i]===b.correctIndex) correct++; });
+    let idx=0;
+    const passageHtml = quiz.passage.replace(/\\n/g,'\n').replace(/___(\d+)___/g, ()=>{
+      const b = quiz.blanks[idx]; const sel = state.answers[idx]; idx++;
+      const correctTxt = b.options[b.correctIndex];
+      const selTxt = sel!==undefined ? b.options[sel] : '(blank)';
+      return sel===b.correctIndex ? `<span class="p-correct">${escapeHtml(correctTxt)}</span>` : `<span class="p-wrong">${escapeHtml(selTxt)}</span> [correct: ${escapeHtml(correctTxt)}]`;
+    });
+    html = `<div class="p-q">${passageHtml}</div>`;
+  }
+  const sc = computeScore(quiz, state.answers);
+  const scoreLine = `<p><b>Score: ${fmtMarks(sc.marks)} / ${sc.total} (${sc.pct}%)</b> — ${sc.correct} correct, ${sc.wrong} wrong, ${sc.skipped} skipped${sc.neg?`, −${sc.neg} per wrong`:''}${state.lastTimeTaken!=null?`, time ${fmtTime(state.lastTimeTaken)}`:''}</p>`;
+  printNow(scoreLine + html, quiz.name + ' — Result');
+}
+
+/* ---------------- new in v2 ---------------- */
+function buildTree(rows){
+  const by = {};
+  rows.forEach(r=>{
+    by[r.id] = r.type==='folder'
+      ? {id:r.id, type:'folder', name:r.name, children:[]}
+      : {id:r.id, type:'chapter', name:r.name, qcount:r.qcount, bankType:r.bank_type, quizzes:[]};
+  });
+  const roots = [];
+  rows.forEach(r=>{
+    const n = by[r.id];
+    if(r.parent_id && by[r.parent_id]) by[r.parent_id].children.push(n); else roots.push(n);
+  });
+  return roots;
+}
+
+async function fetchTree(){
+  const rows = await qryAll(()=>sb.from('nodes').select('id,parent_id,type,name,bank_type,qcount').order('created_at').order('id'));
+  structureCache = buildTree(rows);
+  try{ localStorage.setItem('qb_tree', JSON.stringify(rows)); }catch(e){}
+  return structureCache;
+}
+
+const QCOLS = 'code,name,file_id,type,count,time_limit_min,neg_marking,is_live,live_at,created_at';
+
+function quizFromRow(r){
+  return { id:r.code, name:r.name, type:r.type, count:r.count, chapterId:r.file_id,
+    createdAt:new Date(r.created_at).getTime(), timeLimitMinutes:r.time_limit_min, negMarking:Number(r.neg_marking),
+    isLive:r.is_live, liveAt:r.live_at ? new Date(r.live_at).getTime() : null };
+}
+
+async function apiFileQuizzes(fileId){
+  const rows = await qry(sb.from('quizzes').select(QCOLS).eq('file_id', fileId).order('created_at', {ascending:false}));
+  return rows.map(quizFromRow);
+}
+
+async function apiQuizCounts(){
+  const rows = await qryAll(()=>sb.from('quizzes').select('code,file_id').order('code'));
+  const m = {}; rows.forEach(r=>{ if(r.file_id) m[r.file_id] = (m[r.file_id]||0)+1; });
+  return m;
+}
+
+async function fetchBackupData(){
+  const [nodes, banks, quizzes, content] = await Promise.all([
+    qryAll(()=>sb.from('nodes').select('*').order('id')),
+    qryAll(()=>sb.from('banks').select('*').order('file_id'), 200),
+    qryAll(()=>sb.from('quizzes').select('*').order('code')),
+    qryAll(()=>sb.from('quiz_content').select('*').order('code'), 200)
+  ]);
+  return {app:'quiz-board-v2', exportedAt:new Date().toISOString(), nodes, banks, quizzes, quiz_content:content};
+}
+
+let restoreData = null;
+
+function legacyToV2(rows){
+  const kv = {}; rows.forEach(r=>{ kv[r.key] = r.value; });
+  const nodes = [], banks = [], quizzes = [], content = [];
+  (function walk(list, parent){
+    (list||[]).forEach(n=>{
+      if(!n || !n.id) return;
+      const isF = n.type==='folder';
+      nodes.push({id:String(n.id), parent_id:parent, type:isF?'folder':'file', name:String(n.name||'Untitled').slice(0,80), bank_type:null, qcount:null});
+      if(isF) walk(n.children, String(n.id));
+    });
+  })(kv.structure, null);
+  Object.keys(kv).filter(k=>k.startsWith('bank:')).forEach(k=>{
+    const fid = k.slice(5), b = kv[k], node = nodes.find(n=>n.id===fid);
+    if(!node || !b || !b.data) return;
+    const type = b.type==='cloze' ? 'cloze' : 'mcq';
+    node.bank_type = type;
+    node.qcount = type==='mcq' ? (b.data||[]).length : ((b.data||{}).blanks||[]).length;
+    banks.push({file_id:fid, type, data:b.data, saved_at:new Date(b.savedAt||Date.now()).toISOString()});
+  });
+  const live = new Set((Array.isArray(kv.live)?kv.live:[]).map(x=>x.id));
+  Object.keys(kv).filter(k=>k.startsWith('quiz:')).forEach(k=>{
+    const q = kv[k]; if(!q || !q.id) return;
+    const type = q.type==='cloze' ? 'cloze' : 'mcq';
+    const code = String(q.id).toUpperCase();
+    const fileId = nodes.some(n=>n.id===q.chapterId) ? q.chapterId : null;
+    const count = type==='mcq' ? (q.questions||[]).length : (q.blanks||[]).length;
+    if(!count) return;
+    quizzes.push({code, name:String(q.name||'Quiz').slice(0,120), file_id:fileId, type, count, time_limit_min:q.timeLimitMinutes||null,
+      neg_marking:q.negMarking||0, is_live:live.has(q.id), live_at:live.has(q.id)?new Date().toISOString():null, created_at:new Date(q.createdAt||Date.now()).toISOString()});
+    content.push({code, content: type==='mcq' ? {type, questions:q.questions} : {type, passage:q.passage, blanks:q.blanks}});
+  });
+  return {nodes, banks, quizzes, quiz_content:content};
+}
+
+async function upsertChunks(table, rows, size, conflict){
+  for(let i=0;i<rows.length;i+=size) await qry(sb.from(table).upsert(rows.slice(i,i+size), {onConflict:conflict}));
+}
+
+async function applyRestore(data){
+  const depth = {}, by = {}; (data.nodes||[]).forEach(n=>{ by[n.id]=n; });
+  const dep = id => { if(depth[id]!==undefined) return depth[id]; const n=by[id]; depth[id] = (n && n.parent_id && by[n.parent_id]) ? dep(n.parent_id)+1 : 0; return depth[id]; };
+  const nodes = (data.nodes||[]).slice().sort((a,b)=>dep(a.id)-dep(b.id));
+  await upsertChunks('nodes', nodes, 100, 'id');
+  await upsertChunks('banks', data.banks||[], 10, 'file_id');
+  await upsertChunks('quizzes', data.quizzes||[], 50, 'code');
+  await upsertChunks('quiz_content', data.quiz_content||[], 20, 'code');
+}
+
+function bmFromRow(r){
+  return {fileId:r.file_id, fileName:r.file_name||'', qid:r.qid, question:r.question, options:r.options, correctIndex:r.correct_index,
+    explanation:r.explanation||'', addedAt:new Date(r.added_at).getTime()};
+}
+
+const BM_COLS = 'file_id,file_name,qid,question,options,correct_index,explanation,added_at';
+
+async function loadBookmarksForFile(fid){
+  if(!state.userKey || !fid) return;
+  if(state.bookmarksFor!==state.userKey){ state.bookmarks = []; state.bmFiles = {}; state.bmAll = false; state.bookmarksFor = state.userKey; }
+  if(state.bmAll || (state.bmFiles && state.bmFiles[fid])) return;
+  const rows = await qryAll(()=>sb.from('bookmarks').select(BM_COLS).eq('file_id', fid).order('qid'));
+  state.bookmarks = (state.bookmarks||[]).filter(b=>b.fileId!==fid || b._pending).concat(rows.map(bmFromRow));
+  state.bmFiles = state.bmFiles || {}; state.bmFiles[fid] = true;
+}
+
+async function persistPendingBookmarks(quiz){
+  const mine = (state.bookmarks||[]).filter(b=>b._pending && b.fileId===quiz.chapterId);
+  for(const b of mine){
+    const q = quiz.questions.find(x=>qidOf(x)===b.qid);
+    if(!q || q.correctIndex===undefined) continue;
+    b.correctIndex = q.correctIndex; b.explanation = q.explanation||''; b.options = q.options; delete b._pending;
+    await persistBookmark('add', b);
+  }
+}
+
+function dropPendingBookmarks(){ if(state.bookmarks) state.bookmarks = state.bookmarks.filter(b=>!b._pending); }
+
+async function loadSeenForFile(fid){
+  if(state.seenFor!==state.userKey){ state.seenByFile = {}; state.seenFor = state.userKey; }
+  state.seenByFile = state.seenByFile || {};
+  if(state.seenByFile[fid]) return state.seenByFile[fid];
+  const rows = await qryAll(()=>sb.from('seen').select('qid').eq('file_id', fid).order('qid'));
+  const s = new Set(rows.map(r=>r.qid));
+  state.seenByFile[fid] = s;
+  return s;
+}
+
+function markSeenLocal(fileId, questions){
+  if(!fileId || !state.seenByFile || !state.seenByFile[fileId]) return;
+  questions.forEach(q=>state.seenByFile[fileId].add(qidOf(q)));
+}
+
+function buildServerPractice(quiz, idxs, mode, name){
+  const base = {
+    id:'PRACTICE', name, type:'mcq', chapterId:quiz.chapterId, attempts:[], timeLimitMinutes:null, negMarking:0,
+    practice:{fileId:quiz.chapterId, srcQuizId:quiz.id, mode, indices:idxs, server:true},
+    questions: idxs.map(i=>({question:quiz.questions[i].question, options:quiz.questions[i].options, _o:i}))
+  };
+  return shuffleQuizForAttempt(base);
+}
+
+function applyReview(quiz, review){
+  const items = quiz.type==='mcq' ? quiz.questions : quiz.blanks;
+  items.forEach(it=>{
+    const r = review[String(it._o)];
+    if(!r) return;
+    it.correctIndex = it._ord.indexOf(r.correctIndex);
+    it.explanation = r.explanation || '';
+  });
+  quiz._reviewed = true;
+}
+
+async function loadResultLb(code){
+  try{
+    const lb = await rpc('leaderboard', {p_code:code});
+    const q = state.currentQuiz;
+    if(!q || q.id!==code || q.practice) return;
+    q.attempts = lb.attempts || []; q.practiceAttempts = lb.practiceAttempts || [];
+    const el = document.getElementById('resLb');
+    if(el) el.innerHTML = renderLeaderboard(q, true);
+  }catch(e){ console.error(e); }
+}
+
+function normGroup(g, tree){
+  const fid = g.fileId && findNode(tree, g.fileId) ? g.fileId : '__other';
+  return { id:g.id, n:g.n, rank:g.rank, players:g.players, exists:g.exists, best:g.best, last:{quizName:g.name, submittedAt:g.lastAt}, fileId:fid, list:null };
+}
+
+async function ensurePractice(){
+  if(state.profPractice) return state.profPractice;
+  const d = await ensureProfileData();
+  const rows = await rpc('my_practice_groups', {p_limit: 100});
+  const ids = [...new Set(rows.map(r=>r.id).filter(Boolean))];
+  let have = new Set();
+  if(ids.length){ const q = await qry(sb.from('quizzes').select('code').in('code', ids)); have = new Set(q.map(x=>x.code)); }
+  state.profPractice = rows.map(r=>{
+    const list = (r.rounds||[]).map(x=>Object.assign({quizName:r.name}, x));
+    return {id:r.id, key:r.key, n:r.n, list, last:list[0] || {quizName:r.name, submittedAt:0, score:0, total:0, pct:0},
+      fileId: r.fileId && findNode(d.tree, r.fileId) ? r.fileId : '__other', exists: r.id ? have.has(r.id) : false};
+  });
+  return state.profPractice;
+}
+
+async function ensureLibGroups(){
+  if(state.libGroups) return state.libGroups;
+  const d = await ensureProfileData();
+  const rows = await rpc('my_quiz_groups', {p_limit: 500, p_offset: 0});
+  state.libGroups = rows.map(g=>normGroup(g, d.tree));
+  return state.libGroups;
+}
+
+function attRowsHtml(list, best){
+  const n = list.length;
+  return list.map((h,i)=>{
+    const isBest = best && h.submittedAt===best.submittedAt && h.score===best.score;
+    return `<div class="att-row ${isBest?'best':''}">
+      <span class="att-no">#${n-i}</span>
+      <span class="att-when">${new Date(h.submittedAt).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</span>
+      <span class="att-score">${fmtMarks(h.score)}/${h.total} · ${h.pct}%</span>
+      <span class="att-time">${h.timeTaken!=null?'⏱ '+fmtTime(h.timeTaken):''}</span>
+      ${isBest?'<span class="att-star" title="Best attempt">★</span>':'<span class="att-star"></span>'}
+    </div>`;
+  }).join('');
+}
+
+async function fetchFullQuiz(code){
+  const meta = await qry(sb.from('quizzes').select(QCOLS).eq('code', code).maybeSingle());
+  if(!meta) return null;
+  const c = await qry(sb.from('quiz_content').select('content').eq('code', code).maybeSingle());
+  if(!c) return null;
+  const q = quizFromRow(meta);
+  if(q.type==='mcq') q.questions = c.content.questions;
+  else { q.passage = c.content.passage; q.blanks = c.content.blanks; }
+  return q;
+}
+
+/* ---------------- boot ---------------- */
+function attachDynamicHandlers(){
+  const cs = document.getElementById('calScroll'); if(cs) cs.scrollLeft = cs.scrollWidth;
+  if(state.view==='attempt' && state.currentQuiz && state.currentQuiz.timeLimitMinutes && state.attemptDeadline){
+    startAttemptTimer();
+  }
+}
+
+async function boot(){
+  render();                                   // instant: cached name, tree from last visit
+  if(!sb) return;
+  try{
+    const had = !!state.userKey;
+    const ok = await loadMe();
+    if(!ok && had){ forgetUserCaches(); }
+    if(!ok || !had) render();
+    else if(state.isAdmin !== undefined) render();
+  }catch(e){ /* offline: keep the cached name */ }
+  const hash = window.location.hash;
+  if(hash.startsWith('#quiz=')) startQuiz(hash.slice(6).toUpperCase());
+}
+document.addEventListener('keydown', e=>{
+  if(state.view!=='result' || !state.currentQuiz || state.currentQuiz.type!=='mcq') return;
+  if(e.target.matches && e.target.matches('input,textarea,select')) return;
+  if(e.key==='ArrowRight') reviewStep(1);
+  else if(e.key==='ArrowLeft') reviewStep(-1);
+});
+/* ---------------- PWA ---------------- */
+let deferredInstall = null;
+window.addEventListener('beforeinstallprompt', e=>{
+  e.preventDefault();
+  deferredInstall = e;
+  const b = document.getElementById('installBtn'); if(b) b.style.display = '';
+});
+window.addEventListener('appinstalled', ()=>{
+  deferredInstall = null;
+  const b = document.getElementById('installBtn'); if(b) b.style.display = 'none';
+  toast('App installed ✓');
+});
+async function installApp(){
+  if(!deferredInstall){
+    toast('iPhone: Share → Add to Home Screen');
+    return;
+  }
+  deferredInstall.prompt();
+  await deferredInstall.userChoice;
+  deferredInstall = null;
+  const b = document.getElementById('installBtn'); if(b) b.style.display = 'none';
+}
+if('serviceWorker' in navigator && (location.protocol==='https:' || location.hostname==='localhost')){
+  window.addEventListener('load', ()=>{ navigator.serviceWorker.register('sw.js').catch(()=>{}); });
+}
+boot();
+</script>
+</body>
+</html>
