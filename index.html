@@ -373,6 +373,17 @@
   .deck-hint{margin-top:14px; font-size:.72rem; color:var(--card-muted); text-align:center;}
   .deck-card.open .deck-hint{display:none;}
   .deck-ans{margin-top:12px;}
+  .mix-tree{max-height:42vh; overflow:auto; border:1.5px solid var(--card-border); border-radius:10px; padding:6px 10px; margin-bottom:8px;}
+  .mix-folder>summary{cursor:pointer; padding:5px 0; font-weight:600; list-style:none;}
+  .mix-folder>summary::-webkit-details-marker{display:none;}
+  .mix-kids{margin-left:16px; border-left:1px dashed var(--card-border); padding-left:10px;}
+  .mix-file{display:block; padding:5px 0; font-size:.9rem; cursor:pointer;}
+  .mix-file.off{opacity:.45; cursor:default;}
+  .mix-tree small{color:var(--card-muted); font-weight:400;}
+  .mix-tree input[type=checkbox]{width:auto; margin-right:6px;}
+  .mistake-box{margin-top:14px;}
+  .mistake-row{display:flex; align-items:center; gap:10px; justify-content:space-between; padding:8px 0; border-top:1px dashed var(--card-border);}
+  .mistake-name{min-width:0; overflow-wrap:anywhere;}
   .bm-q{flex:1; min-width:0; overflow-wrap:anywhere; line-height:1.4;}
   .practice-note{background:rgba(240,180,41,.12); border:1px solid var(--chalk-yellow); border-radius:8px; padding:9px 12px; font-size:.82rem; margin-bottom:12px;}
   .practice-lb{margin-top:14px; padding-top:10px; border-top:1px dashed var(--card-border);}
@@ -1161,9 +1172,19 @@ async function renderAdmin(){
     }
     actionBtns = `
       <button class="btn small" onclick="newFolderHere()">📁 New folder</button>
-      <button class="btn small" onclick="newChapterHere()">📄 New file</button>`;
+      <button class="btn small" onclick="newChapterHere()">📄 New file</button>
+      <button class="btn small" onclick="openMixedModal()">🔀 Mixed quiz</button>
+      ${state.adminSelectedFolder ? (()=>{ const fn = findNode(tree, state.adminSelectedFolder); const on = fn && fn.node.autoMistakes;
+        return `<button class="btn small ${on?'':'secondary'}" onclick="toggleAutoMistakes('${state.adminSelectedFolder}')" title="Users' wrong questions from this folder get collected automatically">🧠 Auto mistakes: ${on?'ON':'OFF'}</button>`; })() : ''}`;
     body = items.length ? `<div class="grid">${items.map(n=>renderExplorerItem(n)).join('')}</div>`
       : `<div class="empty"><span class="big">📂</span>This folder is empty.<br>Create a folder or a file to get started.</div>`;
+    if(!state.adminSelectedFolder){
+      const mixed = await apiMixedQuizzes();
+      if(mixed.length){
+        const liveIds = new Set(liveNow.map(x=>x.id));
+        body += `<div class="section-title" style="margin-top:16px;">🔀 Mixed quizzes</div><div class="card-grid">${mixed.map(q=>renderAdminQuizCard(q, liveIds.has(q.id))).join('')}</div>`;
+      }
+    }
   }
 
   const livePanel = liveNow.length ? `
@@ -1193,7 +1214,7 @@ function renderExplorerItem(n){
   const isFolder = n.type==='folder';
   const qn = (state.adminCounts||{})[n.id] || 0;
   const meta = isFolder
-    ? `${(n.children||[]).length} item${(n.children||[]).length===1?'':'s'}`
+    ? `${(n.children||[]).length} item${(n.children||[]).length===1?'':'s'}${n.autoMistakes?' · 🧠 auto':''}`
     : `${n.qcount ? n.qcount+' Qs · ' : ''}${qn} quiz${qn===1?'':'zes'}`;
   return `
     <div class="item" onclick="adminOpen('${n.id}','${n.type}')">
@@ -1275,7 +1296,7 @@ function renderAdminLeaderboardView(){
   if(!quiz) return `<p class="hint">No quiz selected.</p>`;
   return `
     <div class="toolbar">
-      <button class="btn secondary small" onclick="state.adminSelectedChapter='${quiz.chapterId}'; state.view='admin'; render();">⟵ Back to Admin</button>
+      <button class="btn secondary small" onclick="state.adminSelectedChapter=${quiz.chapterId?`'${quiz.chapterId}'`:'null'}; state.view='admin'; render();">⟵ Back to Admin</button>
     </div>
     <div class="quiz-title">${escapeHtml(quiz.name)} — Leaderboard</div>
     ${(quiz.attempts||[]).length || (quiz.practiceAttempts||[]).length ? renderLeaderboard(quiz) : `<p class="hint">No attempts yet.</p>`}
@@ -1568,6 +1589,200 @@ async function createQuizFromFile(chapterId){
   render();
 }
 
+
+/* ---------------- MIXED QUIZ (admin): pick files from the tree, random uniform sample ---------------- */
+async function apiMixedQuizzes(){
+  const rows = await qry(sb.from('quizzes').select(QCOLS).is('file_id', null).order('created_at', {ascending:false}));
+  return rows.map(quizFromRow);
+}
+let mixSel = null;
+function mixFiles(node){   // selectable (MCQ, non-empty) files under a node
+  if(node.type!=='folder') return (node.bankType==='mcq' && node.qcount>0) ? [node] : [];
+  return (node.children||[]).flatMap(mixFiles);
+}
+function mixTreeHtml(nodes){
+  return sortNodes(nodes).map(n=>{
+    if(n.type==='folder'){
+      const fl = mixFiles(n);
+      if(!fl.length) return '';
+      return `<details class="mix-folder" open><summary><label onclick="event.stopPropagation()"><input type="checkbox" data-folder="${n.id}" onchange="mixToggleFolder('${n.id}', this.checked)"> 📁 ${escapeHtml(n.name)} <small>(${fl.length} file${fl.length===1?'':'s'} · ${fl.reduce((a,f)=>a+f.qcount,0)} q)</small></label></summary><div class="mix-kids">${mixTreeHtml(n.children||[])}</div></details>`;
+    }
+    const ok = n.bankType==='mcq' && n.qcount>0;
+    if(!ok) return n.bankType==='cloze' ? `<div class="mix-file off">📄 ${escapeHtml(n.name)} <small>cloze — not mixable</small></div>` : '';
+    return `<label class="mix-file"><input type="checkbox" data-file="${n.id}" onchange="mixChanged()"> 📄 ${escapeHtml(n.name)} <small>${n.qcount} q</small></label>`;
+  }).join('');
+}
+function mixToggleFolder(id, on){
+  const f = findNode(mixSel.tree, id); if(!f) return;
+  mixFiles(f.node).forEach(x=>{ const c=document.querySelector(`#mixOv [data-file="${x.id}"]`); if(c) c.checked = on; });
+  mixChanged();
+}
+function mixPicked(){ return [...document.querySelectorAll('#mixOv [data-file]:checked')].map(c=>findNode(mixSel.tree, c.dataset.file).node); }
+function mixChanged(){
+  const picked = mixPicked();
+  // folder checkboxes mirror their files
+  document.querySelectorAll('#mixOv [data-folder]').forEach(c=>{
+    const f = findNode(mixSel.tree, c.dataset.folder).node, fl = mixFiles(f);
+    const n = fl.filter(x=>{ const e=document.querySelector(`#mixOv [data-file="${x.id}"]`); return e && e.checked; }).length;
+    c.checked = n>0 && n===fl.length; c.indeterminate = n>0 && n<fl.length;
+  });
+  const tot = picked.reduce((a,f)=>a+f.qcount,0);
+  document.getElementById('mixInfo').textContent = picked.length ? `${picked.length} file${picked.length===1?'':'s'} selected · ${tot} questions available` : 'Select files / folders above';
+  const t = document.getElementById('mixTotal'); t.max = tot || '';
+}
+async function openMixedModal(){
+  const tree = await getStructure();
+  mixSel = {tree};
+  const o = document.createElement('div'); o.className='overlay'; o.id='mixOv';
+  o.innerHTML = `<div class="modal wide"><h3>🔀 Mixed quiz</h3>
+    <p class="hint" style="margin:0 0 8px;">Folders / files tick karo — unme se random questions milke ek quiz banega (sirf MCQ files).</p>
+    <div class="mix-tree">${mixTreeHtml(tree) || '<p class="hint">No MCQ files yet.</p>'}</div>
+    <div class="preview-line" id="mixInfo">Select files / folders above</div>
+    <div class="field"><label>Quiz name</label><input type="text" id="mixName" maxlength="80" placeholder="e.g. Revision Mix 1"></div>
+    <div class="range-row">
+      <div class="field"><label>Number of questions</label><input type="number" id="mixTotal" min="1" value="25"></div>
+      <div class="field"><label>Time limit (min, optional)</label><input type="number" id="mixTime" min="1" placeholder="No timer"></div>
+      <div class="field"><label>Negative marking</label><select id="mixNeg"><option value="0">None</option><option value="0.25" selected>−0.25 (SSC)</option><option value="0.33">−0.33</option><option value="0.5">−0.5</option><option value="1">−1</option></select></div>
+    </div>
+    <div class="field"><label>Kaise select karein</label><select id="mixMode"><option value="equal">Har file se barabar (uniform)</option><option value="pool">Poore pool se pure random</option></select></div>
+    <label class="live-check"><input type="checkbox" id="mixLive"> 🔴 Make it live right away</label>
+    <div class="row"><button class="btn secondary" data-x>Cancel</button><button class="btn" data-ok>Create mixed quiz</button></div></div>`;
+  document.body.appendChild(o);
+  o.querySelector('[data-x]').onclick = ()=>{ o.remove(); mixSel=null; };
+  o.querySelector('[data-ok]').onclick = createMixedQuiz;
+}
+// split N across files as evenly as possible; a small file gives its leftover share to the others
+function mixAllocate(caps, N){
+  const alloc = caps.map(()=>0); let left = N;
+  while(left>0){
+    const act = caps.map((c,i)=>i).filter(i=>alloc[i]<caps[i]);
+    if(!act.length) break;
+    const base = Math.floor(left/act.length);
+    if(base===0){ shuffleArray(act).slice(0,left).forEach(i=>alloc[i]++); break; }
+    act.forEach(i=>{ const add=Math.min(base, caps[i]-alloc[i]); alloc[i]+=add; left-=add; });
+  }
+  return alloc;
+}
+async function createMixedQuiz(){
+  const picked = mixPicked();
+  const name = document.getElementById('mixName').value.trim();
+  const N = parseInt(document.getElementById('mixTotal').value,10);
+  if(!picked.length){ toast('Select at least one file'); return; }
+  if(!name){ toast('Give the quiz a name'); return; }
+  if(!(N>0)){ toast('Enter number of questions'); return; }
+  busy(true);
+  try{
+    const banks = await qry(sb.from('banks').select('file_id,type,data').in('file_id', picked.map(f=>f.id)));
+    const pools = banks.filter(b=>b.type==='mcq').map(b=>b.data.map(q=>({question:q.question, options:q.options, correctIndex:q.correctIndex, explanation:q.explanation||'', f:b.file_id})));
+    // drop duplicate questions across files
+    const seenQ = new Set();
+    const clean = pools.map(p=>p.filter(q=>{ const k=qidOf(q); if(seenQ.has(k)) return false; seenQ.add(k); return true; }));
+    const total = clean.reduce((a,p)=>a+p.length,0);
+    if(N>total){ toast(`Only ${total} questions available — lower the number`); return; }
+    let chosen;
+    if(document.getElementById('mixMode').value==='pool'){
+      chosen = shuffleArray(clean.flat()).slice(0,N);
+    } else {
+      const alloc = mixAllocate(clean.map(p=>p.length), N);
+      chosen = clean.flatMap((p,i)=>shuffleArray(p).slice(0,alloc[i]));
+    }
+    chosen = shuffleArray(chosen);
+    const tRaw = parseInt(document.getElementById('mixTime').value,10);
+    const timeLimit = tRaw>0 ? tRaw : null;
+    const neg = parseFloat(document.getElementById('mixNeg').value) || 0;
+    const live = document.getElementById('mixLive').checked;
+    let code = null;
+    for(let tries=0; tries<6 && !code; tries++){
+      const c = genCode();
+      const { error } = await sb.from('quizzes').insert({code:c, name, file_id:null, type:'mcq', count:chosen.length, time_limit_min:timeLimit, neg_marking:neg,
+        is_live:live, live_at: live ? new Date().toISOString() : null});
+      if(!error) code = c; else if(error.code!=='23505') throw error;
+    }
+    if(!code) throw new Error('Could not find a free code, try again');
+    const { error:e2 } = await sb.from('quiz_content').insert({code, content:{type:'mcq', questions:chosen}});
+    if(e2){ await sb.from('quizzes').delete().eq('code', code); throw e2; }
+    state.liveCache = null;
+    document.getElementById('mixOv').remove(); mixSel = null;
+    toast(`Mixed quiz created! Code: ${code} (${chosen.length} questions)`);
+  }catch(e){ toast('Could not create quiz: '+dbErr(e)); return; }
+  finally{ busy(false); }
+  render();
+}
+
+
+/* ---------------- AUTO MISTAKES (per folder) ---------------- */
+async function toggleAutoMistakes(folderId){
+  const f = findNode(await getStructure(), folderId); if(!f) return;
+  const on = !f.node.autoMistakes;
+  busy(true);
+  try{
+    await qry(sb.from('nodes').update({auto_mistakes:on}).eq('id', folderId));
+    await fetchTree(); state.mistakeCounts = null;
+    toast(on ? '🧠 Auto mistakes ON — is folder ke galat questions ab har user ke liye collect honge' : 'Auto mistakes OFF');
+  }catch(e){ toast('Could not change — '+dbErr(e)); }
+  finally{ busy(false); }
+  render();
+}
+function filesUnder(node){ return node.type==='folder' ? (node.children||[]).flatMap(filesUnder) : [node]; }
+function mistakeFoldersOf(tree, counts){
+  const out = [];
+  (function walk(nodes){ nodes.forEach(n=>{ if(n.type==='folder'){
+    if(n.autoMistakes){ const ids = filesUnder(n).map(f=>f.id); const c = ids.reduce((a,id)=>a+(counts[id]||0),0); out.push({node:n, ids, count:c}); }
+    walk(n.children||[]); } }); })(tree);
+  return out;
+}
+async function loadMistakeCounts(force){
+  if(!force && state.mistakeCounts) return state.mistakeCounts;
+  try{ state.mistakeCounts = (await rpc('my_mistake_counts')) || {}; }catch(e){ state.mistakeCounts = {}; }
+  return state.mistakeCounts;
+}
+async function renderMistakeBox(){
+  if(!state.userKey) return '';
+  const tree = await getStructure();
+  if(!mistakeFoldersOf(tree, {}).length) return '';
+  const counts = await loadMistakeCounts();
+  const list = mistakeFoldersOf(tree, counts).filter(x=>x.count>0);
+  if(!list.length) return '';
+  return `<div class="live-box mistake-box">
+    <div class="live-title">🧠 Revise your mistakes <span class="hint" style="display:inline;">· sirf wo questions jo galat hue</span></div>
+    ${list.map(x=>`<div class="mistake-row">
+      <div class="mistake-name"><b>${escapeHtml(x.node.name)}</b><div class="lv-meta">${x.count} question${x.count===1?'':'s'} to fix</div></div>
+      <button class="btn small" onclick="openMistakeDialog('${x.node.id}')">▶ Practice</button></div>`).join('')}
+  </div>`;
+}
+async function openMistakeDialog(folderId){
+  const tree = await getStructure();
+  const f = findNode(tree, folderId); if(!f) return;
+  const counts = await loadMistakeCounts();
+  const total = filesUnder(f.node).reduce((a,x)=>a+(counts[x.id]||0),0);
+  if(!total){ toast('No mistakes here 🎉'); return; }
+  const o = document.createElement('div'); o.className='overlay';
+  o.innerHTML = `<div class="modal"><h3>🧠 ${escapeHtml(f.node.name)} — mistakes</h3>
+    <p class="hint" style="margin:0 0 8px;">${total} galat question${total===1?'':'s'} bache hain. Sahi karoge to list se hat jayenge.</p>
+    <div class="field"><label>Kitne questions? (max ${total})</label><input type="number" id="mistN" min="1" max="${total}" value="${Math.min(20,total)}"></div>
+    <div class="row"><button class="btn secondary" data-x>Cancel</button><button class="btn" data-ok>Start</button></div></div>`;
+  document.body.appendChild(o);
+  o.querySelector('[data-x]').onclick = ()=>o.remove();
+  o.querySelector('[data-ok]').onclick = ()=>{ const n = parseInt(o.querySelector('#mistN').value,10); o.remove(); startMistakePractice(folderId, n>0?Math.min(n,total):Math.min(20,total)); };
+}
+async function startMistakePractice(folderId, n){
+  const f = findNode(await getStructure(), folderId); if(!f) return;
+  const ids = filesUnder(f.node).map(x=>x.id);
+  busy(true);
+  let rows;
+  try{ rows = await qry(sb.from('mistakes').select('file_id,qkey,question,options,correct_index,explanation').in('file_id', ids).order('last_wrong_at',{ascending:false}).limit(500)); }
+  catch(e){ busy(false); toast('Could not load — '+dbErr(e)); return; }
+  busy(false);
+  if(!rows.length){ toast('No mistakes here 🎉'); state.mistakeCounts = null; render(); return; }
+  // same question sitting in two files of this folder → show it once, clear both when answered right
+  const byKey = new Map();
+  rows.forEach(r=>{ const e = byKey.get(r.qkey); const m = {f:r.file_id, k:r.qkey};
+    if(e) e._m.push(m); else byKey.set(r.qkey, {question:r.question, options:r.options, correctIndex:r.correct_index, explanation:r.explanation, _m:[m]}); });
+  const pick = shuffleArray([...byKey.values()]).slice(0, n||20);
+  const quiz = buildPracticeQuiz('🧠 '+f.node.name+' — mistakes', folderId, pick, null, 'mistakes');
+  beginAttempt(quiz, true);
+}
+
 /* ---------------- BOOKMARKS (per file, shared across all quizzes made from that file) ---------------- */
 // A question is identified by a hash of its text, so the same question is recognised in every quiz
 // created from the same file (1-10 today, 1-20 tomorrow) even though quizzes are separate copies.
@@ -1647,9 +1862,9 @@ async function bmRemove(fileId, qid){
 
 function buildPracticeQuiz(name, fileId, questions, srcQuizId, mode){
   const base = {
-    id:'PRACTICE', name, type:'mcq', chapterId:fileId, attempts:[], timeLimitMinutes:null, negMarking:0,
+    id:'PRACTICE', name, type:'mcq', chapterId: mode==='mistakes' ? null : fileId, attempts:[], timeLimitMinutes:null, negMarking:0,
     practice:{fileId, srcQuizId: srcQuizId||null, mode: mode||'bookmarked', local:true},
-    questions: questions.map(q=>({question:q.question, options:q.options, correctIndex:q.correctIndex, explanation:q.explanation||''}))
+    questions: questions.map(q=>({question:q.question, options:q.options, correctIndex:q.correctIndex, explanation:q.explanation||'', _m:q._m}))
   };
   return shuffleQuizForAttempt(base);
 }
@@ -1864,10 +2079,12 @@ async function renderBrowse(){
           </tr>`;}).join('')}
         </tbody></table></div>
     </div>` : `<p class="hint" style="text-align:center; margin-top:22px;">No live quiz right now.</p>`;
+  const mistakeHtml = await renderMistakeBox();
   return `
     <div class="toolbar">
       <button class="btn secondary small" onclick="goHome()">⟵ Home</button>
     </div>
+    ${mistakeHtml}
     <div class="field" style="max-width:360px; margin:24px auto 0;">
       <label style="text-align:center; display:block;">Enter the quiz code you were given</label>
       <div class="row" style="justify-content:center;">
@@ -2122,7 +2339,7 @@ async function submitQuiz(force){
   }
   clearAttemptTimer();
   let timeTaken = Math.min(Math.round((Date.now()-(state.attemptStart||Date.now()))/1000), quiz.timeLimitMinutes ? quiz.timeLimitMinutes*60 : Infinity);
-  const qids = quiz.type==='mcq' ? quiz.questions.map(qidOf) : null;
+  const qids = (quiz.type==='mcq' && !(quiz.practice && quiz.practice.mode==='mistakes')) ? quiz.questions.map(qidOf) : null;
   state.submitting = true; busy(true);
   try{
     if(quiz.practice && quiz.practice.local){
@@ -2132,6 +2349,11 @@ async function submitQuiz(force){
           await rpc('record_practice', {p_file_id:quiz.practice.fileId, p_name:quiz.name, p_correct:sc.correct, p_wrong:sc.wrong, p_total:sc.total,
             p_time:timeTaken, p_mode:quiz.practice.mode, p_qids:qids, p_quiz_code:quiz.practice.srcQuizId||null});
         }catch(e){ toast('Could not record this round: '+dbErr(e)); }
+        if(quiz.practice.mode==='mistakes'){
+          const fixed = [];
+          quiz.questions.forEach((q,i)=>{ if(q._m && state.answers[i]===q.correctIndex) fixed.push(...q._m); });
+          if(fixed.length){ try{ await rpc('resolve_mistakes', {p_items: fixed}); }catch(e){} }
+        }
       }
     } else {
       const answers = {};
@@ -2152,6 +2374,7 @@ async function submitQuiz(force){
   if(quiz.chapterId && qids) markSeenLocal(quiz.chapterId, quiz.questions);
   if(quiz.type==='mcq') persistPendingBookmarks(quiz).catch(()=>{});
   state.profileData = null; state.libGroups = null; state.profPractice = null;     // history / ranks changed
+  state.mistakeCounts = null;
   quiz.attempts = [];
   state.submitted = true;
   state.lastTimeTaken = timeTaken;
@@ -2641,7 +2864,9 @@ function renderPracticeGroup(g, tree){
           ? `<button class="btn small" onclick="startQuiz('${g.id}')">🎯 Practice again</button>
              <button class="btn secondary small" onclick="openLeaderboardDialog('${g.id}')">🏆 Ranks</button>`
           : g.id ? `<span class="hint" style="margin:0; flex:1;">Quiz removed by admin</span>`
-                 : `<button class="btn small" onclick="startPractice('${g.fileId}')" ${g.fileId==='__other'?'style="display:none"':''}>🔖 Practice bookmarks</button>`}
+                 : (()=>{ const nd = findNode(tree, g.fileId); return nd && nd.node.type==='folder'
+                     ? `<button class="btn small" onclick="openMistakeDialog('${g.fileId}')">🧠 Practice mistakes</button>`
+                     : `<button class="btn small" onclick="startPractice('${g.fileId}')" ${g.fileId==='__other'?'style="display:none"':''}>🔖 Practice bookmarks</button>`; })()}
         ${n>1 ? `<button class="btn secondary small hg-toggle" onclick="toggleHistGroup(this)">Rounds <span class="chev">▾</span></button>` : ''}
       </div>
       ${n>1 ? `<div class="hg-list" data-loaded="1">${rows}</div>` : ''}
@@ -2911,7 +3136,7 @@ function buildTree(rows){
   const by = {};
   rows.forEach(r=>{
     by[r.id] = r.type==='folder'
-      ? {id:r.id, type:'folder', name:r.name, children:[]}
+      ? {id:r.id, type:'folder', name:r.name, children:[], autoMistakes:!!r.auto_mistakes}
       : {id:r.id, type:'chapter', name:r.name, qcount:r.qcount, bankType:r.bank_type, quizzes:[]};
   });
   const roots = [];
@@ -2923,7 +3148,7 @@ function buildTree(rows){
 }
 
 async function fetchTree(){
-  const rows = await qryAll(()=>sb.from('nodes').select('id,parent_id,type,name,bank_type,qcount').order('created_at').order('id'));
+  const rows = await qryAll(()=>sb.from('nodes').select('id,parent_id,type,name,bank_type,qcount,auto_mistakes').order('created_at').order('id'));
   structureCache = buildTree(rows);
   try{ localStorage.setItem('qb_tree', JSON.stringify(rows)); }catch(e){}
   return structureCache;
