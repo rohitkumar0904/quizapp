@@ -425,6 +425,8 @@
   .qb-mname{min-width:0; overflow-wrap:anywhere;}
   .qb-mname .lv-meta{font-size:.74rem; color:var(--chalk-dim); margin-top:2px;}
   .qb-mgo{flex:none;}
+  .qb-more{display:block; width:100%; margin:2px 0 8px; padding:8px; border:none; border-top:1px solid var(--card-border); background:transparent; color:var(--chalk-yellow); font-size:.82rem; font-weight:600;}
+  .qb-more:hover{background:rgba(240,180,41,.08);}
   @media(max-width:480px){
     .qb-hero{padding:18px 12px 14px;} .qb-hero-title{font-size:1.45rem;}
     .qb-code-input{font-size:1.15rem; letter-spacing:4px; padding:11px 8px;} .qb-code-go{padding:0 14px;}
@@ -1689,7 +1691,7 @@ async function openMixedModal(){
   mixSel = {tree};
   const o = document.createElement('div'); o.className='overlay'; o.id='mixOv';
   o.innerHTML = `<div class="modal wide"><h3>🔀 Mixed quiz</h3>
-    <p class="hint" style="margin:0 0 8px;">Folders / files tick karo — unme se random questions milke ek quiz banega (sirf MCQ files).</p>
+    <p class="hint" style="margin:0 0 8px;">Tick folders or files — random questions from them are combined into one quiz (MCQ files only).</p>
     <div class="mix-tree">${mixTreeHtml(tree) || '<p class="hint">No MCQ files yet.</p>'}</div>
     <div class="preview-line" id="mixInfo">Select files / folders above</div>
     <div class="field"><label>Quiz name</label><input type="text" id="mixName" maxlength="80" placeholder="e.g. Revision Mix 1"></div>
@@ -1698,7 +1700,7 @@ async function openMixedModal(){
       <div class="field"><label>Time limit (min, optional)</label><input type="number" id="mixTime" min="1" placeholder="No timer"></div>
       <div class="field"><label>Negative marking</label><select id="mixNeg"><option value="0">None</option><option value="0.25" selected>−0.25 (SSC)</option><option value="0.33">−0.33</option><option value="0.5">−0.5</option><option value="1">−1</option></select></div>
     </div>
-    <div class="field"><label>Kaise select karein</label><select id="mixMode"><option value="equal">Har file se barabar (uniform)</option><option value="pool">Poore pool se pure random</option></select></div>
+    <div class="field"><label>How to pick questions</label><select id="mixMode"><option value="equal">Equal from each file (uniform)</option><option value="pool">Fully random from the whole pool</option></select></div>
     <label class="live-check"><input type="checkbox" id="mixLive"> 🔴 Make it live right away</label>
     <div class="row"><button class="btn secondary" data-x>Cancel</button><button class="btn" data-ok>Create mixed quiz</button></div></div>`;
   document.body.appendChild(o);
@@ -1772,7 +1774,7 @@ async function toggleAutoMistakes(folderId){
   try{
     await qry(sb.from('nodes').update({auto_mistakes:on}).eq('id', folderId));
     await fetchTree(); state.mistakeCounts = null;
-    toast(on ? '🧠 Auto mistakes ON — is folder ke galat questions ab har user ke liye collect honge' : 'Auto mistakes OFF');
+    toast(on ? '🧠 Auto mistakes ON — wrong answers from this folder will now be collected for every user' : 'Auto mistakes OFF');
   }catch(e){ toast('Could not change — '+dbErr(e)); }
   finally{ busy(false); }
   render();
@@ -1784,8 +1786,8 @@ async function toggleNoMistakes(nodeId){
   try{
     await qry(sb.from('nodes').update({no_mistakes:on}).eq('id', nodeId));
     await fetchTree(); state.mistakeCounts = null;
-    toast(on ? '🚫 "'+f.node.name+'" ab kisi mistakes list me nahi aayega' : 'Mistakes list me wapas shamil');
-  }catch(e){ toast('Could not change — '+dbErr(e)+' (update_exclude.sql chalaya?)'); }
+    toast(on ? '🚫 "'+f.node.name+'" will no longer appear in any mistakes list' : 'Included in mistakes lists again');
+  }catch(e){ toast('Could not change — '+dbErr(e)+' (did you run update_exclude.sql?)'); }
   finally{ busy(false); }
   render();
 }
@@ -1815,6 +1817,8 @@ async function loadMistakeCounts(force){
   state.mistakeCounts = m;
   return m;
 }
+const MIST_VISIBLE = 3;
+function toggleMistList(){ state.mistAll = !state.mistAll; render(); }
 async function renderMistakeBox(){
   if(!state.userKey) return '';
   const tree = await getStructure();
@@ -1822,18 +1826,21 @@ async function renderMistakeBox(){
   const counts = await loadMistakeCounts();
   const list = mistakeFoldersOf(tree, counts).filter(x=>x.count>0);
   if(!list.length) return '';
+  list.sort((a,b)=>b.count-a.count);   // folders with the most mistakes first
+  const shown = state.mistAll ? list : list.slice(0, MIST_VISIBLE);
   const allIds = new Set(); list.forEach(x=>x.ids.forEach(i=>allIds.add(i)));
   const allCount = [...allIds].reduce((a,id)=>a+(counts[id]||0),0);
   const S = state.mistakeStats||{}; const allW = [...allIds].reduce((a,id)=>a+((S[id]||{}).w||0),0), allR = [...allIds].reduce((a,id)=>a+((S[id]||{}).r||0),0);
   const tally = (w,r)=> (w||r) ? ` · ❌ ${w} · ✅ ${r}` : '';
   return `<section class="qb-section qb-mistakes">
-    <div class="qb-sec-head"><span class="qb-sec-ic">🧠</span><h3>Revise your mistakes</h3><span class="qb-sec-sub">jo galat hue wahi</span></div>
+    <div class="qb-sec-head"><span class="qb-sec-ic">🧠</span><h3>Revise your mistakes</h3><span class="qb-sec-sub">only the ones you got wrong</span></div>
     ${list.length>1 ? `<div class="qb-mrow">
-      <div class="qb-mname"><b>🧠 All mistakes</b><div class="lv-meta">${allCount} questions${tally(allW,allR)} · saare folders</div></div>
+      <div class="qb-mname"><b>🧠 All mistakes</b><div class="lv-meta">${allCount} questions${tally(allW,allR)} · all folders</div></div>
       <button class="btn small qb-mgo" onclick="openMistakeDialog('ALL')">▶ Practice</button></div>` : ''}
-    ${list.map(x=>`<div class="qb-mrow">
+    ${shown.map(x=>`<div class="qb-mrow">
       <div class="qb-mname"><b>${escapeHtml(x.node.name)}</b><div class="lv-meta">${x.count} question${x.count===1?'':'s'}${tally(x.w,x.r)}</div></div>
       <button class="btn small qb-mgo" onclick="openMistakeDialog('${x.node.id}')">▶ Practice</button></div>`).join('')}
+    ${list.length>MIST_VISIBLE ? `<button type="button" class="qb-more" onclick="toggleMistList()">${state.mistAll ? 'Show fewer ▴' : `Show all ${list.length} folders ▾`}</button>` : ''}
   </section>`;
 }
 // which file ids + title does a target ('ALL' or a folder id) mean?
@@ -1847,7 +1854,7 @@ async function mistakeTarget(target){
   return {ids:filesUnder(f.node).map(x=>x.id), title:'🧠 '+f.node.name+' — mistakes', folderId:target};
 }
 const MIST_PERIODS = [[0,'All time'],[1,'Today (last 24 h)'],[3,'Last 3 days'],[7,'Last 7 days'],[10,'Last 10 days'],[30,'Last 30 days'],[90,'Last 90 days']];
-const MIST_SORTS = [['wrong','Sabse zyada galat pehle'],['weak','Kamzor pehle (galat zyada, sahi kam)'],['random','Random']];
+const MIST_SORTS = [['wrong','Most wrong first'],['weak','Weakest first (many wrong, few right)'],['random','Random']];
 async function openMistakeDialog(target){
   const t = await mistakeTarget(target);
   if(!t || !t.ids.length){ toast('No mistakes here 🎉'); return; }
@@ -1862,18 +1869,18 @@ async function openMistakeDialog(target){
     let w=0, rt=0; m.forEach(r=>{ w+=r.wrong_count; rt+=r.right_count; }); return {n:m.size, w, r:rt}; };
   const o = document.createElement('div'); o.className='overlay';
   o.innerHTML = `<div class="modal"><h3>${escapeHtml(t.title)}</h3>
-    <p class="hint" style="margin:0 0 8px;">Kuch bhi hatta nahi — har round me sahi/galat ki ginti badhti hai, taaki tum kabhi bhi compare kar sako.</p>
-    <div class="field"><label>Kaun se din ke mistakes?</label>
+    <p class="hint" style="margin:0 0 8px;">Nothing is ever removed — every round adds to your right / wrong tally, so you can always compare.</p>
+    <div class="field"><label>Mistakes from which period?</label>
       <select id="mistDays">${MIST_PERIODS.map(([d,l])=>`<option value="${d}" ${sumFor(d).n?'':'disabled'}>${l} (${sumFor(d).n})</option>`).join('')}</select></div>
     <div class="mist-sum" id="mistSum"></div>
-    <div class="field"><label>Kaunse pehle aayein?</label>
+    <div class="field"><label>Which questions come first?</label>
       <select id="mistSort">${MIST_SORTS.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select></div>
-    <div class="field"><label>Kitne questions? <span id="mistMax" class="hint" style="display:inline;"></span></label><input type="number" id="mistN" min="1" value="20"></div>
+    <div class="field"><label>How many questions? <span id="mistMax" class="hint" style="display:inline;"></span></label><input type="number" id="mistN" min="1" value="20"></div>
     <div class="row"><button class="btn secondary" data-x>Cancel</button><button class="btn" data-ok>Start</button></div></div>`;
   document.body.appendChild(o);
   const sel = o.querySelector('#mistDays'), num = o.querySelector('#mistN');
   const sync = ()=>{ const s = sumFor(+sel.value); num.max = s.n; num.value = Math.min(+num.value||20, s.n);
-    o.querySelector('#mistMax').textContent = '(max '+s.n+')'; o.querySelector('#mistSum').innerHTML = `📊 ${s.n} questions · ❌ ${s.w} galat · ✅ ${s.r} sahi (total)`; };
+    o.querySelector('#mistMax').textContent = '(max '+s.n+')'; o.querySelector('#mistSum').innerHTML = `📊 ${s.n} questions · ❌ ${s.w} wrong · ✅ ${s.r} right (total)`; };
   sel.onchange = sync; num.value = Math.min(20, sumFor(0).n); sync();
   o.querySelector('[data-x]').onclick = ()=>o.remove();
   o.querySelector('[data-ok]').onclick = ()=>{ const n = parseInt(num.value,10), d = +sel.value, so = o.querySelector('#mistSort').value; o.remove(); startMistakePractice(target, n>0?n:20, d, so); };
@@ -2213,7 +2220,7 @@ async function renderBrowse(){
         <span class="qb-sec-sub">${pending ? pending+' to do' : 'all done 🎉'}</span></div>
       <div class="qb-grid">${cards}</div>
     </section>` : `
-    <div class="qb-empty"><div class="qb-empty-ic">📭</div><b>No live quiz right now</b><span>Jab admin koi quiz live karega wo yahan dikhega. Code hai to upar daal do.</span></div>`;
+    <div class="qb-empty"><div class="qb-empty-ic">📭</div><b>No live quiz right now</b><span>When the admin makes a quiz live it will show up here. If you have a code, enter it above.</span></div>`;
   const mistakeHtml = await renderMistakeBox();
   const recents = recentCodes();
   return `
@@ -2223,7 +2230,7 @@ async function renderBrowse(){
     <div class="qb-page">
       <section class="qb-hero">
         <div class="qb-hero-title">Take a quiz</div>
-        <div class="qb-hero-sub">Code daalo ya neeche se live quiz chuno</div>
+        <div class="qb-hero-sub">Enter a code or pick a live quiz below</div>
         <div class="qb-code-row">
           <input type="text" id="codeInput" class="qb-code-input" placeholder="AB12CD" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text"
             oninput="onCodeInput(this)" onkeydown="onCodeKey(event)" aria-label="Quiz code">
@@ -2720,7 +2727,7 @@ function renderResult(){
           </div>`;
         }).join('')}
         ${q.explanation ? `<div class="explain">💡 ${fmtExp(q.explanation)}</div>` : ''}
-        ${q._s ? `<div class="mist-stat">📊 Is round se pehle: ❌ ${q._s.w}× galat · ✅ ${q._s.r}× sahi &nbsp;→&nbsp; ab ${state.answers[qi]===q.correctIndex ? `✅ ${q._s.r+1}× sahi` : state.answers[qi]===undefined ? 'skip kiya' : `❌ ${q._s.w+1}× galat`}</div>` : ''}
+        ${q._s ? `<div class="mist-stat">📊 Before this round: ❌ ${q._s.w}× wrong · ✅ ${q._s.r}× right &nbsp;→&nbsp; now ${state.answers[qi]===q.correctIndex ? `✅ ${q._s.r+1}× right` : state.answers[qi]===undefined ? 'skipped' : `❌ ${q._s.w+1}× wrong`}</div>` : ''}
       </div>
       <div class="qnav-row">
         <button class="btn secondary" ${pos<=0?'disabled':''} onclick="reviewStep(-1)">⟵ Previous</button>
