@@ -382,6 +382,8 @@
   .mix-tree small{color:var(--card-muted); font-weight:400;}
   .mix-tree input[type=checkbox]{width:auto; margin-right:6px;}
   .mistake-box{margin-top:14px;}
+  .mist-stat{margin-top:8px; font-size:.78rem; color:var(--card-muted);}
+  .mist-sum{font-size:.8rem; margin:0 0 8px; padding:6px 8px; border:1px dashed var(--card-border); border-radius:8px;}
   .mistake-row{display:flex; align-items:center; gap:10px; justify-content:space-between; padding:8px 0; border-top:1px dashed var(--card-border);}
   .mistake-name{min-width:0; overflow-wrap:anywhere;}
   .bm-q{flex:1; min-width:0; overflow-wrap:anywhere; line-height:1.4;}
@@ -651,8 +653,8 @@
 <script>
 /* ---------------- backend: Supabase login + data ---------------- */
 // 1) Create a Supabase project, 2) run sql/schema.sql, 3) paste the two values below. (See SETUP.md)
-const SUPABASE_URL = 'https://grjkncsxczavbbphqvmj.supabase.co';
-const SUPABASE_ANON_KEY = 'sb_publishable_b6oxul3CZbT4iyVjS9hACQ_Ao3fBytk';
+const SUPABASE_URL = 'PASTE_YOUR_SUPABASE_URL_HERE';
+const SUPABASE_ANON_KEY = 'PASTE_YOUR_SUPABASE_ANON_KEY_HERE';
 const CONFIGURED = /^https:\/\//.test(SUPABASE_URL) && !/^PASTE/.test(SUPABASE_ANON_KEY);
 const sb = (CONFIGURED && window.supabase)
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth:{ persistSession:true, autoRefreshToken:true } })
@@ -1175,7 +1177,9 @@ async function renderAdmin(){
       <button class="btn small" onclick="newChapterHere()">📄 New file</button>
       <button class="btn small" onclick="openMixedModal()">🔀 Mixed quiz</button>
       ${state.adminSelectedFolder ? (()=>{ const fn = findNode(tree, state.adminSelectedFolder); const on = fn && fn.node.autoMistakes;
-        return `<button class="btn small ${on?'':'secondary'}" onclick="toggleAutoMistakes('${state.adminSelectedFolder}')" title="Users' wrong questions from this folder get collected automatically">🧠 Auto mistakes: ${on?'ON':'OFF'}</button>`; })() : ''}`;
+        const skip = fn && fn.node.noMistakes;
+        return `<button class="btn small ${on?'':'secondary'}" onclick="toggleAutoMistakes('${state.adminSelectedFolder}')" title="Users' wrong questions from this folder get collected automatically">🧠 Auto mistakes: ${on?'ON':'OFF'}</button>
+        <button class="btn small ${skip?'danger':'secondary'}" onclick="toggleNoMistakes('${state.adminSelectedFolder}')" title="Leave this folder out of every mistakes list (e.g. Parajumble)">🚫 Skip in mistakes: ${skip?'YES':'NO'}</button>`; })() : ''}`;
     body = items.length ? `<div class="grid">${items.map(n=>renderExplorerItem(n)).join('')}</div>`
       : `<div class="empty"><span class="big">📂</span>This folder is empty.<br>Create a folder or a file to get started.</div>`;
     if(!state.adminSelectedFolder){
@@ -1214,8 +1218,8 @@ function renderExplorerItem(n){
   const isFolder = n.type==='folder';
   const qn = (state.adminCounts||{})[n.id] || 0;
   const meta = isFolder
-    ? `${(n.children||[]).length} item${(n.children||[]).length===1?'':'s'}${n.autoMistakes?' · 🧠 auto':''}`
-    : `${n.qcount ? n.qcount+' Qs · ' : ''}${qn} quiz${qn===1?'':'zes'}`;
+    ? `${(n.children||[]).length} item${(n.children||[]).length===1?'':'s'}${n.autoMistakes?' · 🧠 auto':''}${n.noMistakes?' · 🚫 no mistakes':''}`
+    : `${n.qcount ? n.qcount+' Qs · ' : ''}${qn} quiz${qn===1?'':'zes'}${n.noMistakes?' · 🚫 no mistakes':''}`;
   return `
     <div class="item" onclick="adminOpen('${n.id}','${n.type}')">
       <div class="ico">${isFolder?'📁':'📄'}</div>
@@ -1242,6 +1246,7 @@ async function renderChapterAdmin(chapterId, tree){
       ${isMcq ? `<button class="btn small" onclick="openFileModal(null,'${chapterId}',true)">➕ Add questions</button>` : ''}
       <button class="btn secondary small" onclick="openFileModal(null,'${chapterId}')">⬆ ${bank ? 'Replace JSON' : 'Upload JSON'}</button>
       <span class="sp"></span>
+      <button class="btn ${node.noMistakes?'danger':'secondary'} small" onclick="toggleNoMistakes('${chapterId}')" title="Leave this file out of every mistakes list">🚫 Skip in mistakes: ${node.noMistakes?'YES':'NO'}</button>
       <button class="btn secondary small" onclick="renameNode('${chapterId}')">✎ Rename</button>
       <button class="btn danger small" onclick="deleteNode('${chapterId}')">🗑 Delete</button>
     </div>
@@ -1723,18 +1728,43 @@ async function toggleAutoMistakes(folderId){
   finally{ busy(false); }
   render();
 }
-function filesUnder(node){ return node.type==='folder' ? (node.children||[]).flatMap(filesUnder) : [node]; }
+async function toggleNoMistakes(nodeId){
+  const f = findNode(await getStructure(), nodeId); if(!f) return;
+  const on = !f.node.noMistakes;
+  busy(true);
+  try{
+    await qry(sb.from('nodes').update({no_mistakes:on}).eq('id', nodeId));
+    await fetchTree(); state.mistakeCounts = null;
+    toast(on ? '🚫 "'+f.node.name+'" ab kisi mistakes list me nahi aayega' : 'Mistakes list me wapas shamil');
+  }catch(e){ toast('Could not change — '+dbErr(e)+' (update_exclude.sql chalaya?)'); }
+  finally{ busy(false); }
+  render();
+}
+// files of a folder that may appear in mistakes lists (skips anything marked 🚫)
+function filesUnder(node){
+  if(node.noMistakes) return [];
+  return node.type==='folder' ? (node.children||[]).flatMap(filesUnder) : [node];
+}
 function mistakeFoldersOf(tree, counts){
   const out = [];
   (function walk(nodes){ nodes.forEach(n=>{ if(n.type==='folder'){
-    if(n.autoMistakes){ const ids = filesUnder(n).map(f=>f.id); const c = ids.reduce((a,id)=>a+(counts[id]||0),0); out.push({node:n, ids, count:c}); }
+    if(n.autoMistakes && !n.noMistakes){ const ids = filesUnder(n).map(f=>f.id); const c = ids.reduce((a,id)=>a+(counts[id]||0),0);
+      const S = state.mistakeStats||{}; const w = ids.reduce((a,id)=>a+((S[id]||{}).w||0),0), r = ids.reduce((a,id)=>a+((S[id]||{}).r||0),0);
+      out.push({node:n, ids, count:c, w, r}); }
     walk(n.children||[]); } }); })(tree);
   return out;
 }
 async function loadMistakeCounts(force){
   if(!force && state.mistakeCounts) return state.mistakeCounts;
-  try{ state.mistakeCounts = (await rpc('my_mistake_counts')) || {}; }catch(e){ state.mistakeCounts = {}; }
-  return state.mistakeCounts;
+  const m = {}; state.mistakeStats = {};
+  try{
+    const st = (await rpc('my_mistake_stats')) || {};
+    Object.keys(st).forEach(k=>{ m[k] = st[k].n; state.mistakeStats[k] = st[k]; });
+  }catch(e){
+    try{ Object.assign(m, (await rpc('my_mistake_counts')) || {}); }catch(e2){}   // update_revision.sql not run yet
+  }
+  state.mistakeCounts = m;
+  return m;
 }
 async function renderMistakeBox(){
   if(!state.userKey) return '';
@@ -1743,44 +1773,84 @@ async function renderMistakeBox(){
   const counts = await loadMistakeCounts();
   const list = mistakeFoldersOf(tree, counts).filter(x=>x.count>0);
   if(!list.length) return '';
+  const allIds = new Set(); list.forEach(x=>x.ids.forEach(i=>allIds.add(i)));
+  const allCount = [...allIds].reduce((a,id)=>a+(counts[id]||0),0);
+  const S = state.mistakeStats||{}; const allW = [...allIds].reduce((a,id)=>a+((S[id]||{}).w||0),0), allR = [...allIds].reduce((a,id)=>a+((S[id]||{}).r||0),0);
+  const tally = (w,r)=> (w||r) ? ` · ❌ ${w} · ✅ ${r}` : '';
   return `<div class="live-box mistake-box">
     <div class="live-title">🧠 Revise your mistakes <span class="hint" style="display:inline;">· sirf wo questions jo galat hue</span></div>
+    ${list.length>1 ? `<div class="mistake-row">
+      <div class="mistake-name"><b>🧠 All mistakes</b><div class="lv-meta">${allCount} questions${tally(allW,allR)} · saare folders</div></div>
+      <button class="btn small" onclick="openMistakeDialog('ALL')">▶ Practice</button></div>` : ''}
     ${list.map(x=>`<div class="mistake-row">
-      <div class="mistake-name"><b>${escapeHtml(x.node.name)}</b><div class="lv-meta">${x.count} question${x.count===1?'':'s'} to fix</div></div>
+      <div class="mistake-name"><b>${escapeHtml(x.node.name)}</b><div class="lv-meta">${x.count} question${x.count===1?'':'s'}${tally(x.w,x.r)}</div></div>
       <button class="btn small" onclick="openMistakeDialog('${x.node.id}')">▶ Practice</button></div>`).join('')}
   </div>`;
 }
-async function openMistakeDialog(folderId){
+// which file ids + title does a target ('ALL' or a folder id) mean?
+async function mistakeTarget(target){
   const tree = await getStructure();
-  const f = findNode(tree, folderId); if(!f) return;
-  const counts = await loadMistakeCounts();
-  const total = filesUnder(f.node).reduce((a,x)=>a+(counts[x.id]||0),0);
-  if(!total){ toast('No mistakes here 🎉'); return; }
-  const o = document.createElement('div'); o.className='overlay';
-  o.innerHTML = `<div class="modal"><h3>🧠 ${escapeHtml(f.node.name)} — mistakes</h3>
-    <p class="hint" style="margin:0 0 8px;">${total} galat question${total===1?'':'s'} bache hain. Sahi karoge to list se hat jayenge.</p>
-    <div class="field"><label>Kitne questions? (max ${total})</label><input type="number" id="mistN" min="1" max="${total}" value="${Math.min(20,total)}"></div>
-    <div class="row"><button class="btn secondary" data-x>Cancel</button><button class="btn" data-ok>Start</button></div></div>`;
-  document.body.appendChild(o);
-  o.querySelector('[data-x]').onclick = ()=>o.remove();
-  o.querySelector('[data-ok]').onclick = ()=>{ const n = parseInt(o.querySelector('#mistN').value,10); o.remove(); startMistakePractice(folderId, n>0?Math.min(n,total):Math.min(20,total)); };
+  if(target==='ALL'){
+    const ids = new Set(); mistakeFoldersOf(tree, {}).forEach(x=>x.ids.forEach(i=>ids.add(i)));
+    return {ids:[...ids], title:'🧠 All mistakes', folderId:null};
+  }
+  const f = findNode(tree, target); if(!f) return null;
+  return {ids:filesUnder(f.node).map(x=>x.id), title:'🧠 '+f.node.name+' — mistakes', folderId:target};
 }
-async function startMistakePractice(folderId, n){
-  const f = findNode(await getStructure(), folderId); if(!f) return;
-  const ids = filesUnder(f.node).map(x=>x.id);
+const MIST_PERIODS = [[0,'All time'],[1,'Today (last 24 h)'],[3,'Last 3 days'],[7,'Last 7 days'],[10,'Last 10 days'],[30,'Last 30 days'],[90,'Last 90 days']];
+const MIST_SORTS = [['wrong','Sabse zyada galat pehle'],['weak','Kamzor pehle (galat zyada, sahi kam)'],['random','Random']];
+async function openMistakeDialog(target){
+  const t = await mistakeTarget(target);
+  if(!t || !t.ids.length){ toast('No mistakes here 🎉'); return; }
   busy(true);
   let rows;
-  try{ rows = await qry(sb.from('mistakes').select('file_id,qkey,question,options,correct_index,explanation').in('file_id', ids).order('last_wrong_at',{ascending:false}).limit(500)); }
+  try{ rows = await qryAll(()=>sb.from('mistakes').select('qkey,last_wrong_at,wrong_count,right_count').in('file_id', t.ids).order('last_wrong_at',{ascending:false}).order('qkey')); }
   catch(e){ busy(false); toast('Could not load — '+dbErr(e)); return; }
   busy(false);
+  if(!rows.length){ toast('No mistakes here 🎉'); return; }
+  const sumFor = d => { const m = new Map();
+    rows.forEach(r=>{ if(d && Date.now()-Date.parse(r.last_wrong_at) > d*864e5) return; const e = m.get(r.qkey); if(!e || r.wrong_count>e.wrong_count) m.set(r.qkey, r); });
+    let w=0, rt=0; m.forEach(r=>{ w+=r.wrong_count; rt+=r.right_count; }); return {n:m.size, w, r:rt}; };
+  const o = document.createElement('div'); o.className='overlay';
+  o.innerHTML = `<div class="modal"><h3>${escapeHtml(t.title)}</h3>
+    <p class="hint" style="margin:0 0 8px;">Kuch bhi hatta nahi — har round me sahi/galat ki ginti badhti hai, taaki tum kabhi bhi compare kar sako.</p>
+    <div class="field"><label>Kaun se din ke mistakes?</label>
+      <select id="mistDays">${MIST_PERIODS.map(([d,l])=>`<option value="${d}" ${sumFor(d).n?'':'disabled'}>${l} (${sumFor(d).n})</option>`).join('')}</select></div>
+    <div class="mist-sum" id="mistSum"></div>
+    <div class="field"><label>Kaunse pehle aayein?</label>
+      <select id="mistSort">${MIST_SORTS.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select></div>
+    <div class="field"><label>Kitne questions? <span id="mistMax" class="hint" style="display:inline;"></span></label><input type="number" id="mistN" min="1" value="20"></div>
+    <div class="row"><button class="btn secondary" data-x>Cancel</button><button class="btn" data-ok>Start</button></div></div>`;
+  document.body.appendChild(o);
+  const sel = o.querySelector('#mistDays'), num = o.querySelector('#mistN');
+  const sync = ()=>{ const s = sumFor(+sel.value); num.max = s.n; num.value = Math.min(+num.value||20, s.n);
+    o.querySelector('#mistMax').textContent = '(max '+s.n+')'; o.querySelector('#mistSum').innerHTML = `📊 ${s.n} questions · ❌ ${s.w} galat · ✅ ${s.r} sahi (total)`; };
+  sel.onchange = sync; num.value = Math.min(20, sumFor(0).n); sync();
+  o.querySelector('[data-x]').onclick = ()=>o.remove();
+  o.querySelector('[data-ok]').onclick = ()=>{ const n = parseInt(num.value,10), d = +sel.value, so = o.querySelector('#mistSort').value; o.remove(); startMistakePractice(target, n>0?n:20, d, so); };
+}
+async function startMistakePractice(target, n, days, sortBy){
+  const t = await mistakeTarget(target); if(!t) return;
+  busy(true);
+  let rows;
+  try{
+    rows = await qry(((q)=> days ? q.gte('last_wrong_at', new Date(Date.now()-days*864e5).toISOString()) : q)(
+      sb.from('mistakes').select('file_id,qkey,question,options,correct_index,explanation,wrong_count,right_count,last_wrong_at').in('file_id', t.ids).order('last_wrong_at',{ascending:false}).limit(1000)));
+  }catch(e){ busy(false); toast('Could not load — '+dbErr(e)); return; }
+  busy(false);
   if(!rows.length){ toast('No mistakes here 🎉'); state.mistakeCounts = null; render(); return; }
-  // same question sitting in two files of this folder → show it once, clear both when answered right
+  // same question sitting in two files → show it once, tally goes to both
   const byKey = new Map();
   rows.forEach(r=>{ const e = byKey.get(r.qkey); const m = {f:r.file_id, k:r.qkey};
-    if(e) e._m.push(m); else byKey.set(r.qkey, {question:r.question, options:r.options, correctIndex:r.correct_index, explanation:r.explanation, _m:[m]}); });
-  const pick = shuffleArray([...byKey.values()]).slice(0, n||20);
-  const quiz = buildPracticeQuiz('🧠 '+f.node.name+' — mistakes', folderId, pick, null, 'mistakes');
-  beginAttempt(quiz, true);
+    if(e){ e._m.push(m); if(r.wrong_count>e._s.w){ e._s = {w:r.wrong_count, r:r.right_count}; } }
+    else byKey.set(r.qkey, {question:r.question, options:r.options, correctIndex:r.correct_index, explanation:r.explanation, _m:[m], _s:{w:r.wrong_count, r:r.right_count}, _t:Date.parse(r.last_wrong_at)}); });
+  let list = [...byKey.values()];
+  const key = sortBy==='weak' ? (x=>x._s.w/(x._s.r+1)) : (x=>x._s.w);
+  if(sortBy==='random') list = shuffleArray(list);
+  else { shuffleArray(list); list.sort((x,y)=> key(y)-key(x) || y._s.w-x._s.w || x._s.r-y._s.r); }   // shuffle first so equal ones are in random order
+  const pick = shuffleArray(list.slice(0, n||20));   // top-N by priority, then mixed so order gives nothing away
+  const label = days ? (days===1 ? ' · today' : ' · last '+days+' days') : '';
+  beginAttempt(buildPracticeQuiz(t.title+label, t.folderId, pick, null, 'mistakes'), true);
 }
 
 /* ---------------- BOOKMARKS (per file, shared across all quizzes made from that file) ---------------- */
@@ -1864,7 +1934,7 @@ function buildPracticeQuiz(name, fileId, questions, srcQuizId, mode){
   const base = {
     id:'PRACTICE', name, type:'mcq', chapterId: mode==='mistakes' ? null : fileId, attempts:[], timeLimitMinutes:null, negMarking:0,
     practice:{fileId, srcQuizId: srcQuizId||null, mode: mode||'bookmarked', local:true},
-    questions: questions.map(q=>({question:q.question, options:q.options, correctIndex:q.correctIndex, explanation:q.explanation||'', _m:q._m}))
+    questions: questions.map(q=>({question:q.question, options:q.options, correctIndex:q.correctIndex, explanation:q.explanation||'', _m:q._m, _s:(q._s2||q._s)}))
   };
   return shuffleQuizForAttempt(base);
 }
@@ -2350,9 +2420,13 @@ async function submitQuiz(force){
             p_time:timeTaken, p_mode:quiz.practice.mode, p_qids:qids, p_quiz_code:quiz.practice.srcQuizId||null});
         }catch(e){ toast('Could not record this round: '+dbErr(e)); }
         if(quiz.practice.mode==='mistakes'){
-          const fixed = [];
-          quiz.questions.forEach((q,i)=>{ if(q._m && state.answers[i]===q.correctIndex) fixed.push(...q._m); });
-          if(fixed.length){ try{ await rpc('resolve_mistakes', {p_items: fixed}); }catch(e){} }
+          // every answered question adds +1 to its right or wrong tally; nothing is removed
+          const items = [];
+          quiz.questions.forEach((q,i)=>{ const a = state.answers[i]; if(q._m && a!==undefined && a!==null) q._m.forEach(m=>items.push({f:m.f, k:m.k, ok:a===q.correctIndex})); });
+          if(items.length){ try{
+            await rpc('review_mistakes', {p_items: items});
+            quiz.questions.forEach((q,i)=>{ const a = state.answers[i]; if(q._s && a!==undefined && a!==null) q._s2 = a===q.correctIndex ? {w:q._s.w, r:q._s.r+1} : {w:q._s.w+1, r:q._s.r}; });
+          }catch(e){ console.error(e); } }
         }
       }
     } else {
@@ -2576,6 +2650,7 @@ function renderResult(){
           </div>`;
         }).join('')}
         ${q.explanation ? `<div class="explain">💡 ${fmtExp(q.explanation)}</div>` : ''}
+        ${q._s ? `<div class="mist-stat">📊 Is round se pehle: ❌ ${q._s.w}× galat · ✅ ${q._s.r}× sahi &nbsp;→&nbsp; ab ${state.answers[qi]===q.correctIndex ? `✅ ${q._s.r+1}× sahi` : state.answers[qi]===undefined ? 'skip kiya' : `❌ ${q._s.w+1}× galat`}</div>` : ''}
       </div>
       <div class="qnav-row">
         <button class="btn secondary" ${pos<=0?'disabled':''} onclick="reviewStep(-1)">⟵ Previous</button>
@@ -3136,8 +3211,8 @@ function buildTree(rows){
   const by = {};
   rows.forEach(r=>{
     by[r.id] = r.type==='folder'
-      ? {id:r.id, type:'folder', name:r.name, children:[], autoMistakes:!!r.auto_mistakes}
-      : {id:r.id, type:'chapter', name:r.name, qcount:r.qcount, bankType:r.bank_type, quizzes:[]};
+      ? {id:r.id, type:'folder', name:r.name, children:[], autoMistakes:!!r.auto_mistakes, noMistakes:!!r.no_mistakes}
+      : {id:r.id, type:'chapter', name:r.name, qcount:r.qcount, bankType:r.bank_type, noMistakes:!!r.no_mistakes, quizzes:[]};
   });
   const roots = [];
   rows.forEach(r=>{
@@ -3148,7 +3223,11 @@ function buildTree(rows){
 }
 
 async function fetchTree(){
-  const rows = await qryAll(()=>sb.from('nodes').select('id,parent_id,type,name,bank_type,qcount,auto_mistakes').order('created_at').order('id'));
+  let rows;
+  try{ rows = await qryAll(()=>sb.from('nodes').select('id,parent_id,type,name,bank_type,qcount,auto_mistakes,no_mistakes').order('created_at').order('id')); }
+  catch(e){   // update SQL not run yet: older columns only
+    rows = await qryAll(()=>sb.from('nodes').select('id,parent_id,type,name,bank_type,qcount,auto_mistakes').order('created_at').order('id'));
+  }
   structureCache = buildTree(rows);
   try{ localStorage.setItem('qb_tree', JSON.stringify(rows)); }catch(e){}
   return structureCache;
@@ -3321,6 +3400,7 @@ async function loadResultLb(code){
   try{
     const el0 = () => (state.currentQuiz===q ? document.getElementById('resLb') : null);
     if(q && q.practice && !q.practice.srcQuizId){
+      if(!q.practice.fileId) return;
       // bookmark / mistakes practice: no quiz code, so show who practised this file
       const rows = await rpc('practice_board', {p_file_id: q.practice.fileId});
       const tree = await getStructure(); const nd = findNode(tree, q.practice.fileId);
