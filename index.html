@@ -651,8 +651,8 @@
 <script>
 /* ---------------- backend: Supabase login + data ---------------- */
 // 1) Create a Supabase project, 2) run sql/schema.sql, 3) paste the two values below. (See SETUP.md)
-const SUPABASE_URL = 'https://grjkncsxczavbbphqvmj.supabase.co';
-const SUPABASE_ANON_KEY = 'sb_publishable_b6oxul3CZbT4iyVjS9hACQ_Ao3fBytk';
+const SUPABASE_URL = 'PASTE_YOUR_SUPABASE_URL_HERE';
+const SUPABASE_ANON_KEY = 'PASTE_YOUR_SUPABASE_ANON_KEY_HERE';
 const CONFIGURED = /^https:\/\//.test(SUPABASE_URL) && !/^PASTE/.test(SUPABASE_ANON_KEY);
 const sb = (CONFIGURED && window.supabase)
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth:{ persistSession:true, autoRefreshToken:true } })
@@ -2382,7 +2382,7 @@ async function submitQuiz(force){
   state.reviewFilter = wrongFirst(quiz);
   state.view = 'result';
   render();
-  if(!quiz.practice) loadResultLb(quiz.id);
+  loadResultLb(quiz.practice ? quiz.practice.srcQuizId : quiz.id);
 }
 
 /* ---------------- RANKING helpers ---------------- */
@@ -2602,7 +2602,7 @@ function renderResult(){
       <div class="stat-box"><div class="stat-num">${fmtTime(state.lastTimeTaken)}</div><div class="stat-label">Time taken</div></div>
     </div>
     <div id="resLb">${renderLeaderboard(quiz, true)}</div>
-    ${quiz.practice ? `<div class="practice-note">🎯 Practice round — not on the leaderboard (it still counts in your activity). Remove the bookmark of questions you now know, or ☆ new difficult ones, then tap <b>Practice again</b> to drill only those.</div>` : ''}
+    ${quiz.practice ? `<div class="practice-note">🎯 Practice round — not counted in the quiz ranking (it shows in the practice board above and in your activity). Remove the bookmark of questions you now know, or ☆ new difficult ones, then tap <b>Practice again</b> to drill only those.</div>` : ''}
     <div class="section-title" id="reviewTop" style="margin-top:8px;">🔍 Review answers</div>
     <div class="fchips">
       ${chip('all','All',total)}${chip('wrong','✗ Wrong',bad)}${chip('correct','✓ Correct',ok)}${chip('skipped','Skipped',skip)}${chip('bookmarked','🔖 Bookmarked',quiz.questions.filter(isBookmarkedQ).length)}
@@ -3296,14 +3296,41 @@ function applyReview(quiz, review){
   quiz._reviewed = true;
 }
 
+function renderPracticeBoard(rows, title){
+  if(!rows.length) return '';
+  const body = rows.map((a,idx)=>{
+    const isMe = state.userKey && a.userKey===state.userKey;
+    const medal = idx===0?'🥇':idx===1?'🥈':idx===2?'🥉':'#'+(idx+1);
+    return `<tr class="${isMe?'lb-row-me':''}">
+      <td class="lb-rank">${medal}</td>
+      <td>${escapeHtml(a.userName||'Anonymous')}${isMe?' (you)':''}</td>
+      <td>${fmtMarks(a.score)}/${a.total} · ${a.pct}%</td>
+      <td>${fmtTime(a.timeTaken)}</td>
+      <td>×${a.rounds}</td>
+    </tr>`;
+  }).join('');
+  return `<details class="q-card lb-details" open>
+    <summary>🎯 ${escapeHtml(title)} <span class="hint" style="display:inline;">(${rows.length} player${rows.length===1?'':'s'} · best round each)</span></summary>
+    <div class="lb-table-wrap"><table class="lb-table">
+      <thead><tr><th>Rank</th><th>Name</th><th>Best round</th><th>Time</th><th>Rounds</th></tr></thead>
+      <tbody>${body}</tbody></table></div>
+    <p class="hint" style="margin:6px 0 0;">Practice is ranked separately — by best round %, not by the quiz leaderboard.</p></details>`;
+}
 async function loadResultLb(code){
+  const q = state.currentQuiz;
   try{
+    const el0 = () => (state.currentQuiz===q ? document.getElementById('resLb') : null);
+    if(q && q.practice && !q.practice.srcQuizId){
+      // bookmark / mistakes practice: no quiz code, so show who practised this file
+      const rows = await rpc('practice_board', {p_file_id: q.practice.fileId});
+      const tree = await getStructure(); const nd = findNode(tree, q.practice.fileId);
+      const el = el0(); if(el) el.innerHTML = renderPracticeBoard(rows||[], 'Practice board'+(nd?' — '+nd.node.name:''));
+      return;
+    }
     const lb = await rpc('leaderboard', {p_code:code});
-    const q = state.currentQuiz;
-    if(!q || q.id!==code || q.practice) return;
+    if(!q) return;
     q.attempts = lb.attempts || []; q.practiceAttempts = lb.practiceAttempts || [];
-    const el = document.getElementById('resLb');
-    if(el) el.innerHTML = renderLeaderboard(q, true);
+    const el = el0(); if(el) el.innerHTML = renderLeaderboard(q, true);
   }catch(e){ console.error(e); }
 }
 
