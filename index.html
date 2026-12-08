@@ -381,6 +381,55 @@
   .mix-file.off{opacity:.45; cursor:default;}
   .mix-tree small{color:var(--card-muted); font-weight:400;}
   .mix-tree input[type=checkbox]{width:auto; margin-right:6px;}
+
+  /* ---- Take-a-quiz page ---- */
+  .qb-page{max-width:640px; margin:6px auto 0;}
+  .qb-hero{background:linear-gradient(160deg, rgba(240,180,41,.16), rgba(240,180,41,.03) 60%), var(--board-light); border:1px solid rgba(240,180,41,.35); border-radius:16px; padding:22px 18px 18px; text-align:center;}
+  .qb-hero-title{font-family:var(--font-display); font-size:1.7rem; color:var(--chalk-yellow); line-height:1.1;}
+  .qb-hero-sub{font-size:.82rem; color:var(--chalk-dim); margin:4px 0 14px;}
+  .qb-code-row{display:flex; gap:8px; max-width:420px; margin:0 auto;}
+  .qb-code-input{flex:1; min-width:0; text-align:center; text-transform:uppercase; font-family:var(--font-mono); font-weight:700; font-size:1.35rem; letter-spacing:6px; padding:12px 10px; border-radius:12px; border:2px solid var(--card-border); background:var(--board-dark); color:var(--chalk);}
+  .qb-code-input::placeholder{letter-spacing:6px; color:#4a4f5c; font-weight:500;}
+  .qb-code-input:focus{border-color:var(--chalk-yellow); outline:none; box-shadow:0 0 0 3px rgba(240,180,41,.2);}
+  .qb-code-go{padding:0 20px; border-radius:12px; font-size:1rem; white-space:nowrap;}
+  .qb-recent{display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:6px; margin-top:12px; font-size:.72rem; color:var(--chalk-dim);}
+  .qb-rc{font-family:var(--font-mono); font-size:.78rem; letter-spacing:1px; padding:4px 9px; border-radius:999px; border:1px solid var(--card-border); background:transparent; color:var(--chalk);}
+  .qb-rc:hover{border-color:var(--chalk-yellow); color:var(--chalk-yellow);}
+  .qb-section{margin-top:22px;}
+  .qb-sec-head{display:flex; align-items:center; gap:8px; margin-bottom:10px;}
+  .qb-sec-head h3{margin:0; font-family:var(--font-display); font-size:1.25rem; color:var(--chalk); font-weight:400;}
+  .qb-sec-sub{margin-left:auto; font-size:.74rem; color:var(--chalk-dim);}
+  .qb-sec-ic{font-size:1.05rem;}
+  .qb-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:12px;}
+  .qb-card{background:var(--card-bg); border:1px solid var(--card-border); border-radius:14px; padding:14px; display:flex; flex-direction:column; gap:8px; transition:transform .12s, border-color .12s;}
+  .qb-card:hover{border-color:rgba(240,180,41,.55); transform:translateY(-1px);}
+  .qb-card.is-done{opacity:.86;}
+  .qb-card-top{display:flex; align-items:flex-start; gap:8px; justify-content:space-between;}
+  .qb-card-name{font-weight:700; font-size:1rem; line-height:1.3; overflow-wrap:anywhere;}
+  .qb-badge{flex:none; font-size:.68rem; font-weight:700; padding:3px 8px; border-radius:999px; letter-spacing:.4px;}
+  .qb-badge.new{background:rgba(240,180,41,.16); color:var(--chalk-yellow);}
+  .qb-badge.ok{background:rgba(74,222,128,.14); color:var(--pen-green);}
+  .qb-path{font-size:.74rem; color:var(--chalk-dim); overflow-wrap:anywhere;}
+  .qb-chips{display:flex; flex-wrap:wrap; gap:6px;}
+  .qb-chip{font-size:.72rem; padding:3px 8px; border-radius:7px; background:rgba(255,255,255,.06); color:var(--chalk);}
+  .qb-card-bottom{display:flex; align-items:center; gap:8px; margin-top:auto; padding-top:4px;}
+  .qb-card-bottom .code-chip{flex:none;}
+  .qb-copy{opacity:.6; font-size:.8em;}
+  .qb-go{flex:1; justify-content:center; text-align:center;}
+  .qb-empty{margin-top:26px; text-align:center; padding:26px 16px; border:1.5px dashed var(--card-border); border-radius:14px; display:flex; flex-direction:column; gap:6px; color:var(--chalk-dim); font-size:.82rem;}
+  .qb-empty b{color:var(--chalk); font-size:.95rem;}
+  .qb-empty-ic{font-size:1.8rem;}
+  .qb-mistakes{background:var(--board-light); border:1px solid var(--card-border); border-radius:14px; padding:12px 14px 6px;}
+  .qb-mrow{display:flex; align-items:center; gap:10px; justify-content:space-between; padding:9px 0; border-top:1px solid var(--card-border);}
+  .qb-mrow:first-of-type{border-top:none;}
+  .qb-mname{min-width:0; overflow-wrap:anywhere;}
+  .qb-mname .lv-meta{font-size:.74rem; color:var(--chalk-dim); margin-top:2px;}
+  .qb-mgo{flex:none;}
+  @media(max-width:480px){
+    .qb-hero{padding:18px 12px 14px;} .qb-hero-title{font-size:1.45rem;}
+    .qb-code-input{font-size:1.15rem; letter-spacing:4px; padding:11px 8px;} .qb-code-go{padding:0 14px;}
+    .qb-grid{grid-template-columns:1fr;}
+  }
   .mistake-box{margin-top:14px;}
   .mist-stat{margin-top:8px; font-size:.78rem; color:var(--card-muted);}
   .mist-sum{font-size:.8rem; margin:0 0 8px; padding:6px 8px; border:1px dashed var(--card-border); border-radius:8px;}
@@ -1777,15 +1826,15 @@ async function renderMistakeBox(){
   const allCount = [...allIds].reduce((a,id)=>a+(counts[id]||0),0);
   const S = state.mistakeStats||{}; const allW = [...allIds].reduce((a,id)=>a+((S[id]||{}).w||0),0), allR = [...allIds].reduce((a,id)=>a+((S[id]||{}).r||0),0);
   const tally = (w,r)=> (w||r) ? ` · ❌ ${w} · ✅ ${r}` : '';
-  return `<div class="live-box mistake-box">
-    <div class="live-title">🧠 Revise your mistakes <span class="hint" style="display:inline;">· sirf wo questions jo galat hue</span></div>
-    ${list.length>1 ? `<div class="mistake-row">
-      <div class="mistake-name"><b>🧠 All mistakes</b><div class="lv-meta">${allCount} questions${tally(allW,allR)} · saare folders</div></div>
-      <button class="btn small" onclick="openMistakeDialog('ALL')">▶ Practice</button></div>` : ''}
-    ${list.map(x=>`<div class="mistake-row">
-      <div class="mistake-name"><b>${escapeHtml(x.node.name)}</b><div class="lv-meta">${x.count} question${x.count===1?'':'s'}${tally(x.w,x.r)}</div></div>
-      <button class="btn small" onclick="openMistakeDialog('${x.node.id}')">▶ Practice</button></div>`).join('')}
-  </div>`;
+  return `<section class="qb-section qb-mistakes">
+    <div class="qb-sec-head"><span class="qb-sec-ic">🧠</span><h3>Revise your mistakes</h3><span class="qb-sec-sub">jo galat hue wahi</span></div>
+    ${list.length>1 ? `<div class="qb-mrow">
+      <div class="qb-mname"><b>🧠 All mistakes</b><div class="lv-meta">${allCount} questions${tally(allW,allR)} · saare folders</div></div>
+      <button class="btn small qb-mgo" onclick="openMistakeDialog('ALL')">▶ Practice</button></div>` : ''}
+    ${list.map(x=>`<div class="qb-mrow">
+      <div class="qb-mname"><b>${escapeHtml(x.node.name)}</b><div class="lv-meta">${x.count} question${x.count===1?'':'s'}${tally(x.w,x.r)}</div></div>
+      <button class="btn small qb-mgo" onclick="openMistakeDialog('${x.node.id}')">▶ Practice</button></div>`).join('')}
+  </section>`;
 }
 // which file ids + title does a target ('ALL' or a folder id) mean?
 async function mistakeTarget(target){
@@ -1940,6 +1989,7 @@ function buildPracticeQuiz(name, fileId, questions, srcQuizId, mode){
 }
 function beginAttempt(quiz, ready){
   clearAttemptTimer();
+  if(!quiz.practice) rememberCode(quiz.id);
   dropPendingBookmarks();
   state.currentQuiz = ready ? quiz : shuffleQuizForAttempt(quiz);
   state.answers = {};
@@ -2127,43 +2177,63 @@ function liveSinceLabel(ts){
 }
 
 /* ---------------- TAKE QUIZ (enter code) ---------------- */
+function recentCodes(){ try{ return JSON.parse(localStorage.getItem('qb_recent_codes')||'[]'); }catch(e){ return []; } }
+function rememberCode(code){
+  if(!code || code==='PRACTICE') return;
+  try{ const l = recentCodes().filter(x=>x!==code); l.unshift(code); localStorage.setItem('qb_recent_codes', JSON.stringify(l.slice(0,5))); }catch(e){}
+}
+function useCode(code){ const i = document.getElementById('codeInput'); if(i){ i.value = code; i.focus(); } }
+function onCodeKey(e){ if(e.key==='Enter') startQuizByCodeInput(); }
+function onCodeInput(el){ el.value = el.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8); }
 async function renderBrowse(){
   const live = await getLiveListCached();
   const done = {};   // quizId -> this user's best full attempt
   live.forEach(x=>{ if(x.mine) done[x.id] = x.mine; });
+  const sorted = live.slice().sort((a,b)=> (done[a.id]?1:0)-(done[b.id]?1:0));   // not-done first
+  const cards = sorted.map(x=>{
+    const d = done[x.id];
+    const chips = [`${x.count} Q`, x.timeLimitMinutes?`⏱ ${x.timeLimitMinutes} min`:'', x.negMarking?`− ${x.negMarking}`:'no negative'].filter(Boolean)
+      .map(t=>`<span class="qb-chip">${escapeHtml(t)}</span>`).join('');
+    return `<div class="qb-card ${d?'is-done':''}">
+      <div class="qb-card-top">
+        <div class="qb-card-name">${escapeHtml(x.name)}</div>
+        ${d ? `<span class="qb-badge ok">✓ ${fmtMarks(d.score)}/${d.total}</span>` : `<span class="qb-badge new">NEW</span>`}
+      </div>
+      ${x.path ? `<div class="qb-path">📁 ${escapeHtml(x.path)}</div>` : ''}
+      <div class="qb-chips">${chips}</div>
+      <div class="qb-card-bottom">
+        <button type="button" class="code-chip" onclick="copyCode('${x.id}')" title="Tap to copy">${x.id} <span class="qb-copy">⧉</span></button>
+        <button class="btn ${d?'secondary':''} qb-go" onclick="startQuiz('${x.id}')">${d?'🔁 Attempt again':'▶ Start quiz'}</button>
+      </div>
+    </div>`;}).join('');
+  const pending = sorted.filter(x=>!done[x.id]).length;
   const liveHtml = live.length ? `
-    <div class="live-box">
-      <div class="live-title"><span class="live-dot"></span> Live today <span class="hint" style="display:inline;">· tap a code to copy it</span></div>
-      <div class="lb-table-wrap"><table class="lb-table live-table">
-        <thead><tr><th>Quiz</th><th>Code</th><th></th></tr></thead>
-        <tbody>${live.map(x=>{
-          const d = done[x.id];
-          return `<tr>
-            <td>
-              <div class="lv-name">${escapeHtml(x.name)}</div>
-              <div class="lv-meta">${x.count} Q${x.timeLimitMinutes?` · ⏱ ${x.timeLimitMinutes} min`:''}${x.negMarking?` · −${x.negMarking}`:''}${x.path?` · ${escapeHtml(x.path)}`:''}</div>
-              ${d ? `<div class="lv-done">✓ Done · ${fmtMarks(d.score)}/${d.total}</div>` : ''}
-            </td>
-            <td><button type="button" class="code-chip" onclick="copyCode('${x.id}')" title="Copy code">${x.id}</button></td>
-            <td><button class="btn small" onclick="startQuiz('${x.id}')">${d?'🔁 Again':'▶ Start'}</button></td>
-          </tr>`;}).join('')}
-        </tbody></table></div>
-    </div>` : `<p class="hint" style="text-align:center; margin-top:22px;">No live quiz right now.</p>`;
+    <section class="qb-section">
+      <div class="qb-sec-head"><span class="live-dot"></span><h3>Live today</h3>
+        <span class="qb-sec-sub">${pending ? pending+' to do' : 'all done 🎉'}</span></div>
+      <div class="qb-grid">${cards}</div>
+    </section>` : `
+    <div class="qb-empty"><div class="qb-empty-ic">📭</div><b>No live quiz right now</b><span>Jab admin koi quiz live karega wo yahan dikhega. Code hai to upar daal do.</span></div>`;
   const mistakeHtml = await renderMistakeBox();
+  const recents = recentCodes();
   return `
     <div class="toolbar">
       <button class="btn secondary small" onclick="goHome()">⟵ Home</button>
     </div>
-    ${mistakeHtml}
-    <div class="field" style="max-width:360px; margin:24px auto 0;">
-      <label style="text-align:center; display:block;">Enter the quiz code you were given</label>
-      <div class="row" style="justify-content:center;">
-        <input type="text" id="codeInput" placeholder="e.g. AB12CD" style="text-transform:uppercase; flex:1; padding:10px 12px; border-radius:7px; border:1px solid var(--card-border); background:var(--card-bg); color:var(--card-text);" onkeydown="if(event.key==='Enter') startQuizByCodeInput()">
-        <button class="btn" onclick="startQuizByCodeInput()">Go</button>
-      </div>
-      <p class="hint" style="text-align:center; margin-top:10px;">Ask the group admin for the code if you don't have one.</p>
+    <div class="qb-page">
+      <section class="qb-hero">
+        <div class="qb-hero-title">Take a quiz</div>
+        <div class="qb-hero-sub">Code daalo ya neeche se live quiz chuno</div>
+        <div class="qb-code-row">
+          <input type="text" id="codeInput" class="qb-code-input" placeholder="AB12CD" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text"
+            oninput="onCodeInput(this)" onkeydown="onCodeKey(event)" aria-label="Quiz code">
+          <button class="btn qb-code-go" onclick="startQuizByCodeInput()">Go ▶</button>
+        </div>
+        ${recents.length ? `<div class="qb-recent"><span>Recent</span>${recents.map(r=>`<button type="button" class="qb-rc" onclick="useCode('${r}')">${r}</button>`).join('')}</div>` : ''}
+      </section>
+      ${mistakeHtml}
+      ${liveHtml}
     </div>
-    ${liveHtml}
   `;
 }
 
