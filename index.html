@@ -407,6 +407,43 @@
   .qb-card-top{display:flex; align-items:flex-start; gap:8px; justify-content:space-between;}
   .qb-card-name{font-weight:700; font-size:1rem; line-height:1.3; overflow-wrap:anywhere;}
   .qb-badge{flex:none; font-size:.68rem; font-weight:700; padding:3px 8px; border-radius:999px; letter-spacing:.4px;}
+
+  /* library / explore */
+  .ex-bar{display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px;}
+  .ex-search{flex:1; min-width:160px; padding:10px 12px; border-radius:10px; border:1px solid var(--card-border); background:var(--card-bg,#fff); color:inherit; font:inherit;}
+  .ex-crumbs{display:flex; flex-wrap:wrap; gap:4px; font-size:.85rem; margin:0 0 10px; opacity:.9;}
+  .ex-crumbs button{background:none; border:none; color:var(--chalk-yellow); cursor:pointer; padding:2px 4px; font:inherit;}
+  .ex-list{display:flex; flex-direction:column; gap:8px;}
+  .ex-row{display:flex; align-items:center; gap:10px; padding:11px 12px; border:1px solid var(--card-border); border-radius:12px; background:var(--card-bg,rgba(255,255,255,.04));}
+  .ex-row.dir{cursor:pointer;} .ex-row.dir:hover{border-color:var(--chalk-yellow);}
+  .ex-main{flex:1; min-width:0;}
+  .ex-name{font-weight:600; overflow-wrap:anywhere;}
+  .ex-sub{font-size:.78rem; opacity:.75; margin-top:2px;}
+  .ex-acts{display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;}
+  .ex-pin{background:none; border:none; font-size:1.15rem; cursor:pointer; padding:4px 6px; opacity:.55;} .ex-pin.on{opacity:1;}
+  .ex-hid{font-size:.68rem; background:rgba(255,90,90,.18); color:#ff9a9a; border-radius:999px; padding:2px 7px; margin-left:6px;}
+  .pin-strip{display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin:0 0 14px;}
+  .pin-strip>span{font-size:.78rem; opacity:.7;}
+  .pin-chip{border:1px solid var(--card-border); background:var(--card-bg,rgba(255,255,255,.05)); color:inherit; border-radius:999px; padding:6px 12px; cursor:pointer; font:inherit; font-size:.85rem; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .pin-chip:hover{border-color:var(--chalk-yellow);}
+  .ex-sec{margin:22px 0 8px; font-size:1rem; color:var(--chalk-yellow);}
+  .code-big{font-family:monospace; font-size:2rem; letter-spacing:6px; text-align:center; padding:10px; border:2px dashed var(--chalk-yellow); border-radius:12px; margin:10px 0; cursor:pointer;}
+  .uq-form label{display:block; font-size:.82rem; margin:10px 0 4px; opacity:.85;}
+  .uq-form input,.uq-form select{width:100%; padding:9px 10px; border-radius:8px; border:1px solid var(--card-border); background:var(--card-bg,#fff); color:inherit; font:inherit; box-sizing:border-box;}
+  .uq-two{display:flex; gap:10px;} .uq-two>div{flex:1;}
+  /* flashcards */
+  .fc-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:10px; align-items:start;}
+  .fc-card{border:1px solid var(--card-border); border-radius:12px; padding:12px; background:var(--card-bg,rgba(255,255,255,.04)); cursor:pointer;}
+  .fc-card:hover{border-color:var(--chalk-yellow);}
+  .fc-top{display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:.78rem; opacity:.8;}
+  .fc-top .sp{flex:1;}
+  .fc-star{background:none; border:none; font-size:1.25rem; cursor:pointer; color:inherit; padding:0 4px;} .fc-star.on{color:var(--chalk-yellow);}
+  .fc-q{font-weight:600; line-height:1.4; overflow-wrap:anywhere;}
+  .fc-hint{font-size:.75rem; opacity:.6; margin-top:8px;}
+  .fc-ans{display:none; margin-top:10px; padding-top:8px; border-top:1px dashed var(--card-border);}
+  .fc-card.open .fc-ans{display:block; animation:bmGrow .18s ease-out;}
+  .fc-card.open .fc-hint{display:none;}
+  .qb-badge.pr{background:rgba(86,160,255,.16); color:#8ec1ff;}
   .qb-badge.new{background:rgba(240,180,41,.16); color:var(--chalk-yellow);}
   .qb-badge.ok{background:rgba(74,222,128,.14); color:var(--pen-green);}
   .qb-path{font-size:.74rem; color:var(--chalk-dim); overflow-wrap:anywhere;}
@@ -747,7 +784,7 @@ function forgetUserCaches(){
   state.bookmarks = null; state.bookmarksFor = null; state.bmAll = false; state.bmFiles = {};
   state.seenByFile = {}; state.seenFor = null;
   state.profileData = null; state.libGroups = null; state.profPractice = null;
-  state.liveCache = null; state.quizPre = {};
+  state.liveCache = null; state.quizPre = {}; state.pins = null; state.myQuizzes = null; state.cards = null;
 }
 function authMsg(e){
   const m = dbErr(e);
@@ -916,7 +953,7 @@ function pathToNode(nodes, id, trail){
 function prefetchUser(){
   if(!state.userKey || state._pf) return;
   state._pf = (async()=>{
-    await Promise.all([ getStructure(), getLiveListCached(), ensureProfileData() ]);
+    await Promise.all([ getStructure(), getLiveListCached(), ensureProfileData(), loadPins() ]);
   })().catch(()=>{}).finally(()=>{ state._pf = null; });
 }
 async function getLiveListCached(){
@@ -960,6 +997,8 @@ async function renderInner(){
   else if(state.view==='result') inner = renderResult();
   else if(state.view==='profile') inner = await renderProfile();
   else if(state.view==='library') inner = await renderLibrary();
+  else if(state.view==='explore') inner = await renderExplore();
+  else if(state.view==='cards') inner = renderCards();
   else if(state.view==='admin-leaderboard') inner = renderAdminLeaderboardView();
   else if(state.view==='admin-reset-password') inner = renderAdminResetPassword();
   else if(state.view==='admin-restore') inner = renderAdminRestore();
@@ -1003,6 +1042,12 @@ function renderHome(){
         <h2>Take a Quiz</h2>
         <p>Have a code from Discord? Enter it to start the quiz.</p>
         <button class="btn" onclick="openBrowse()">Take a Quiz</button>
+      </div>
+      <div class="door">
+        <span class="icon">📚</span>
+        <h2>Library</h2>
+        <p>Browse every folder and file. Practice any chapter, study flashcards, make your own quiz and pin favourites.</p>
+        <button class="btn" onclick="openExplore()">Open Library</button>
       </div>
       <div class="door">
         <span class="icon">👤</span>
@@ -1230,7 +1275,8 @@ async function renderAdmin(){
       ${state.adminSelectedFolder ? (()=>{ const fn = findNode(tree, state.adminSelectedFolder); const on = fn && fn.node.autoMistakes;
         const skip = fn && fn.node.noMistakes;
         return `<button class="btn small ${on?'':'secondary'}" onclick="toggleAutoMistakes('${state.adminSelectedFolder}')" title="Users' wrong questions from this folder get collected automatically">🧠 Auto mistakes: ${on?'ON':'OFF'}</button>
-        <button class="btn small ${skip?'danger':'secondary'}" onclick="toggleNoMistakes('${state.adminSelectedFolder}')" title="Leave this folder out of every mistakes list (e.g. Parajumble)">🚫 Skip in mistakes: ${skip?'YES':'NO'}</button>`; })() : ''}`;
+        <button class="btn small ${skip?'danger':'secondary'}" onclick="toggleNoMistakes('${state.adminSelectedFolder}')" title="Leave this folder out of every mistakes list (e.g. Parajumble)">🚫 Skip in mistakes: ${skip?'YES':'NO'}</button>
+        <button class="btn small ${fn&&fn.node.libHidden?'danger':'secondary'}" onclick="toggleLibHidden('${state.adminSelectedFolder}')" title="Hide this folder from the Library (users can't browse, study or make quizzes from it)">👁 Hidden from Library: ${fn&&fn.node.libHidden?'YES':'NO'}</button>`; })() : ''}`;
     body = items.length ? `<div class="grid">${items.map(n=>renderExplorerItem(n)).join('')}</div>`
       : `<div class="empty"><span class="big">📂</span>This folder is empty.<br>Create a folder or a file to get started.</div>`;
     if(!state.adminSelectedFolder){
@@ -1298,6 +1344,7 @@ async function renderChapterAdmin(chapterId, tree){
       <button class="btn secondary small" onclick="openFileModal(null,'${chapterId}')">⬆ ${bank ? 'Replace JSON' : 'Upload JSON'}</button>
       <span class="sp"></span>
       <button class="btn ${node.noMistakes?'danger':'secondary'} small" onclick="toggleNoMistakes('${chapterId}')" title="Leave this file out of every mistakes list">🚫 Skip in mistakes: ${node.noMistakes?'YES':'NO'}</button>
+      <button class="btn ${node.libHidden?'danger':'secondary'} small" onclick="toggleLibHidden('${chapterId}')" title="Hide this file from the Library (flashcards / self-made quizzes)">👁 Hidden from Library: ${node.libHidden?'YES':'NO'}</button>
       <button class="btn secondary small" onclick="renameNode('${chapterId}')">✎ Rename</button>
       <button class="btn danger small" onclick="deleteNode('${chapterId}')">🗑 Delete</button>
     </div>
@@ -1648,7 +1695,7 @@ async function createQuizFromFile(chapterId){
 
 /* ---------------- MIXED QUIZ (admin): pick files from the tree, random uniform sample ---------------- */
 async function apiMixedQuizzes(){
-  const rows = await qry(sb.from('quizzes').select(QCOLS).is('file_id', null).order('created_at', {ascending:false}));
+  const rows = await qry(sb.from('quizzes').select(QCOLS).is('file_id', null).order('created_at', {ascending:false}));   // mixed quizzes: file_id is null (user-made ones always have a file)
   return rows.map(quizFromRow);
 }
 let mixSel = null;
@@ -1788,6 +1835,18 @@ async function toggleNoMistakes(nodeId){
     await fetchTree(); state.mistakeCounts = null;
     toast(on ? '🚫 "'+f.node.name+'" will no longer appear in any mistakes list' : 'Included in mistakes lists again');
   }catch(e){ toast('Could not change — '+dbErr(e)+' (did you run update_exclude.sql?)'); }
+  finally{ busy(false); }
+  render();
+}
+async function toggleLibHidden(nodeId){
+  const f = findNode(await getStructure(), nodeId); if(!f) return;
+  const on = !f.node.libHidden;
+  busy(true);
+  try{
+    await qry(sb.from('nodes').update({lib_hidden:on}).eq('id', nodeId));
+    await fetchTree();
+    toast(on ? '👁 "'+f.node.name+'" is now hidden from the Library' : 'Visible in the Library again');
+  }catch(e){ toast('Could not change — '+dbErr(e)+' (did you run update_library.sql?)'); }
   finally{ busy(false); }
   render();
 }
@@ -2196,24 +2255,25 @@ async function renderBrowse(){
   const live = await getLiveListCached();
   const done = {};   // quizId -> this user's best full attempt
   live.forEach(x=>{ if(x.mine) done[x.id] = x.mine; });
-  const sorted = live.slice().sort((a,b)=> (done[a.id]?1:0)-(done[b.id]?1:0));   // not-done first
+  const tried = x => !!(done[x.id] || x.minePractice);
+  const sorted = live.slice().sort((a,b)=> (tried(a)?1:0)-(tried(b)?1:0));   // not-attempted first
   const cards = sorted.map(x=>{
-    const d = done[x.id];
+    const d = done[x.id], pr = x.minePractice;
     const chips = [`${x.count} Q`, x.timeLimitMinutes?`⏱ ${x.timeLimitMinutes} min`:'', x.negMarking?`− ${x.negMarking}`:'no negative'].filter(Boolean)
       .map(t=>`<span class="qb-chip">${escapeHtml(t)}</span>`).join('');
-    return `<div class="qb-card ${d?'is-done':''}">
+    return `<div class="qb-card ${d||pr?'is-done':''}">
       <div class="qb-card-top">
         <div class="qb-card-name">${escapeHtml(x.name)}</div>
-        ${d ? `<span class="qb-badge ok">✓ ${fmtMarks(d.score)}/${d.total}</span>` : `<span class="qb-badge new">NEW</span>`}
+        ${d ? `<span class="qb-badge ok">✓ ${fmtMarks(d.score)}/${d.total}</span>` : pr ? `<span class="qb-badge pr" title="Practice attempt">🎯 ${fmtMarks(pr.score)}/${pr.total}</span>` : `<span class="qb-badge new">NEW</span>`}
       </div>
       ${x.path ? `<div class="qb-path">📁 ${escapeHtml(x.path)}</div>` : ''}
       <div class="qb-chips">${chips}</div>
       <div class="qb-card-bottom">
         <button type="button" class="code-chip" onclick="copyCode('${x.id}')" title="Tap to copy">${x.id} <span class="qb-copy">⧉</span></button>
-        <button class="btn ${d?'secondary':''} qb-go" onclick="startQuiz('${x.id}')">${d?'🔁 Attempt again':'▶ Start quiz'}</button>
+        <button class="btn ${d||pr?'secondary':''} qb-go" onclick="startQuiz('${x.id}')">${d||pr?'🔁 Attempt again':'▶ Start quiz'}</button>
       </div>
     </div>`;}).join('');
-  const pending = sorted.filter(x=>!done[x.id]).length;
+  const pending = sorted.filter(x=>!tried(x)).length;
   const liveHtml = live.length ? `
     <section class="qb-section">
       <div class="qb-sec-head"><span class="live-dot"></span><h3>Live today</h3>
@@ -2238,6 +2298,7 @@ async function renderBrowse(){
         </div>
         ${recents.length ? `<div class="qb-recent"><span>Recent</span>${recents.map(r=>`<button type="button" class="qb-rc" onclick="useCode('${r}')">${r}</button>`).join('')}</div>` : ''}
       </section>
+      ${pinsStripHtml()}
       ${mistakeHtml}
       ${liveHtml}
     </div>
@@ -3283,13 +3344,246 @@ function downloadResultPdf(){
   printNow(scoreLine + html, quiz.name + ' — Result');
 }
 
+
+/* ---------------- LIBRARY (browse everything, pin, flashcards, make your own quiz) ---------------- */
+function pinsKey(){ return 'qb_pins_'+(state.uid||''); }
+async function loadPins(force){
+  if(!state.userKey) return [];
+  if(state.pins && !force) return state.pins;
+  try{ const c = JSON.parse(localStorage.getItem(pinsKey())||'null'); if(Array.isArray(c)) state.pins = c; }catch(e){}
+  try{
+    const rows = await qry(sb.from('pins').select('node_id,created_at').order('created_at'));
+    state.pins = rows.map(r=>r.node_id);
+    try{ localStorage.setItem(pinsKey(), JSON.stringify(state.pins)); }catch(e){}
+  }catch(e){ if(!state.pins) state.pins = []; }
+  return state.pins;
+}
+function isPinned(id){ return (state.pins||[]).includes(id); }
+async function togglePin(id, ev){
+  if(ev) ev.stopPropagation();
+  state.pins = state.pins || [];
+  const on = !isPinned(id);
+  state.pins = on ? state.pins.concat([id]) : state.pins.filter(x=>x!==id);
+  try{ localStorage.setItem(pinsKey(), JSON.stringify(state.pins)); }catch(e){}
+  render(); toast(on ? '📌 Pinned' : 'Unpinned');
+  try{
+    if(on) await qry(sb.from('pins').upsert({user_id:state.uid, node_id:id}, {onConflict:'user_id,node_id'}));
+    else await qry(sb.from('pins').delete().eq('node_id', id));
+  }catch(e){ toast('Could not save pin — did you run update_library.sql?'); }
+}
+function libVisible(n){ return state.isAdmin || !n.libHidden; }
+function libFiles(n){   // usable files under a node (Library-visible, has questions)
+  if(!libVisible(n)) return [];
+  if(n.type!=='folder') return n.qcount>0 ? [n] : [];
+  return (n.children||[]).flatMap(libFiles);
+}
+function pinNodes(){
+  const tree = structureCache || [];
+  return (state.pins||[]).map(id=>{ const f = findNode(tree, id); return f && libVisible(f.node) ? f.node : null; }).filter(Boolean);
+}
+function pinsStripHtml(){
+  const ns = pinNodes(); if(!ns.length) return '';
+  return `<div class="pin-strip"><span>📌 Pinned</span>${ns.map(n=>`<button type="button" class="pin-chip" onclick="openPinned('${n.id}')">${n.type==='folder'?'📁':'📄'} ${escapeHtml(n.name)}</button>`).join('')}</div>`;
+}
+function openPinned(id){
+  const f = findNode(structureCache||[], id); if(!f) return;
+  if(f.node.type==='folder'){ state.exploreFolder = id; state.exploreQ = ''; state.view='explore'; render(); }
+  else fileActions(id);
+}
+function openExplore(){ requireName(async()=>{ state.view='explore'; state.exploreFolder = state.exploreFolder||null; state.exploreQ=''; render(); }); }
+function exploreGo(id){ state.exploreFolder = id; state.exploreQ=''; render(); window.scrollTo(0,0); }
+function exploreSearch(v){ state.exploreQ = v; state.exploreKeep = true; render(); }
+function exFileRow(n, showPath, tree){
+  const kind = n.bankType==='cloze' ? 'Passage' : 'MCQ';
+  const path = showPath ? (pathToNode(tree, n.id)||[]).slice(0,-1).map(x=>x.name).join(' › ') : '';
+  return `<div class="ex-row"><div class="ex-main">
+      <div class="ex-name">📄 ${escapeHtml(n.name)}${n.libHidden?'<span class="ex-hid">hidden</span>':''}</div>
+      <div class="ex-sub">${path?escapeHtml(path)+' · ':''}${kind} · ${n.qcount} ${n.bankType==='cloze'?'blanks':'questions'}</div>
+      <div class="ex-acts">
+        <button class="btn small" onclick="openUserQuizDialog('${n.id}')">📝 Create quiz</button>
+        ${n.bankType==='mcq' ? `<button class="btn small secondary" onclick="openCards('${n.id}')">🃏 Flashcards</button>` : ''}
+      </div></div>
+      <button class="ex-pin ${isPinned(n.id)?'on':''}" onclick="togglePin('${n.id}',event)" title="${isPinned(n.id)?'Unpin':'Pin'}">${isPinned(n.id)?'📌':'📍'}</button></div>`;
+}
+function fileActions(id){
+  const f = findNode(structureCache||[], id); if(!f) return; const n = f.node;
+  const o = document.createElement('div'); o.className='overlay';
+  o.innerHTML = `<div class="modal"><h3>📄 ${escapeHtml(n.name)}</h3><p class="hint">${n.qcount} ${n.bankType==='cloze'?'blanks':'questions'}</p>
+    <div class="row" style="flex-wrap:wrap;gap:8px;"><button class="btn" data-a="q">📝 Create quiz</button>${n.bankType==='mcq'?'<button class="btn secondary" data-a="c">🃏 Flashcards</button>':''}<button class="btn secondary" data-a="u">Unpin</button><button class="btn secondary" data-a="x">Close</button></div></div>`;
+  o.addEventListener('mousedown', e=>{ if(e.target===o) o.remove(); });
+  o.addEventListener('click', e=>{ const a = e.target.getAttribute && e.target.getAttribute('data-a'); if(!a) return; o.remove();
+    if(a==='q') openUserQuizDialog(id); else if(a==='c') openCards(id); else if(a==='u') togglePin(id); });
+  document.body.appendChild(o);
+}
+async function loadMyQuizzes(force){
+  if(state.myQuizzes && !force) return state.myQuizzes;
+  try{ state.myQuizzes = await qry(sb.from('quizzes').select('code,name,count,time_limit_min,neg_marking,created_at').eq('created_by', state.uid).order('created_at', {ascending:false}).limit(50)); }
+  catch(e){ state.myQuizzes = []; }
+  return state.myQuizzes;
+}
+async function renderExplore(){
+  const [tree] = await Promise.all([ getStructure(), loadPins() ]);
+  const q = (state.exploreQ||'').trim().toLowerCase();
+  let crumbs = '', body = '';
+  const cur = state.exploreFolder ? findNode(tree, state.exploreFolder) : null;
+  if(state.exploreFolder && !cur) state.exploreFolder = null;
+  if(q){
+    const all = tree.flatMap(libFiles).filter(n=>n.name.toLowerCase().includes(q) || (pathToNode(tree,n.id)||[]).some(x=>x.name.toLowerCase().includes(q)));
+    body = all.length ? `<div class="ex-list">${all.map(n=>exFileRow(n,true,tree)).join('')}</div>` : `<div class="qb-empty"><div class="qb-empty-ic">🔍</div><b>Nothing found</b></div>`;
+  } else {
+    const kids = cur ? (cur.node.children||[]) : tree;
+    const trail = cur ? (pathToNode(tree, cur.node.id)||[]) : [];
+    crumbs = `<div class="ex-crumbs"><button onclick="exploreGo(null)">Library</button>${trail.map(x=>`› <button onclick="exploreGo('${x.id}')">${escapeHtml(x.name)}</button>`).join('')}</div>`;
+    const rows = sortNodes(kids).filter(libVisible).map(n=>{
+      if(n.type==='folder'){
+        const fl = libFiles(n); if(!fl.length && !state.isAdmin) return '';
+        return `<div class="ex-row dir" onclick="exploreGo('${n.id}')"><div class="ex-main"><div class="ex-name">📁 ${escapeHtml(n.name)}${n.libHidden?'<span class="ex-hid">hidden</span>':''}</div>
+          <div class="ex-sub">${fl.length} file${fl.length===1?'':'s'} · ${fl.reduce((a,f)=>a+f.qcount,0)} questions</div></div>
+          <button class="ex-pin ${isPinned(n.id)?'on':''}" onclick="togglePin('${n.id}',event)" title="${isPinned(n.id)?'Unpin':'Pin'}">${isPinned(n.id)?'📌':'📍'}</button><span>›</span></div>`;
+      }
+      return n.qcount>0 ? exFileRow(n,false,tree) : '';
+    }).join('');
+    body = rows ? `<div class="ex-list">${rows}</div>` : `<div class="qb-empty"><div class="qb-empty-ic">📭</div><b>Nothing here yet</b></div>`;
+  }
+  let mine = '';
+  if(!state.exploreFolder && !q){
+    const list = await loadMyQuizzes();
+    if(list.length) mine = `<h3 class="ex-sec">My quizzes</h3><div class="ex-list">${list.map(x=>`<div class="ex-row"><div class="ex-main">
+      <div class="ex-name">${escapeHtml(x.name)}</div><div class="ex-sub">${x.count} Q${x.time_limit_min?' · ⏱ '+x.time_limit_min+' min':''} · code <b>${x.code}</b></div>
+      <div class="ex-acts"><button class="btn small" onclick="startQuiz('${x.code}')">▶ Start</button>
+      <button class="btn small secondary" onclick="shareMyQuiz('${x.code}')">⧉ Share</button>
+      <button class="btn small secondary" onclick="openLeaderboardDialog('${x.code}')">🏆</button>
+      <button class="btn small danger" onclick="deleteMyQuiz('${x.code}')">🗑</button></div></div></div>`).join('')}</div>`;
+  }
+  const keep = state.exploreKeep; state.exploreKeep = false;
+  if(keep) setTimeout(()=>{ const i = document.getElementById('exSearch'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } }, 0);
+  return `
+    <div class="toolbar"><button class="btn secondary small" onclick="goHome()">⟵ Home</button></div>
+    <div class="qb-page">
+      <div class="ex-bar"><input id="exSearch" class="ex-search" type="search" placeholder="Search files…" value="${escapeHtml(state.exploreQ||'')}" oninput="exploreSearch(this.value)"></div>
+      ${pinsStripHtml()}
+      ${crumbs}
+      ${body}
+      ${mine}
+    </div>`;
+}
+function openUserQuizDialog(fileId){
+  const f = findNode(structureCache||[], fileId); if(!f) return; const n = f.node;
+  const cloze = n.bankType==='cloze';
+  const o = document.createElement('div'); o.className='overlay';
+  o.innerHTML = `<div class="modal uq-form"><h3>📝 Create quiz</h3><p class="hint">${escapeHtml(n.name)} · ${n.qcount} ${cloze?'blanks':'questions'}. Questions and options are shuffled when you start. You get a code to share with friends.</p>
+    <label>Quiz name (optional)</label><input id="uqName" maxlength="80" placeholder="${escapeHtml(n.name)}">
+    ${cloze ? '' : `<div class="uq-two"><div><label>From question</label><input id="uqFrom" type="number" min="1" max="${n.qcount}" value="1"></div><div><label>To question</label><input id="uqTo" type="number" min="1" max="${n.qcount}" value="${n.qcount}"></div></div>`}
+    <div class="uq-two"><div><label>Time limit (minutes, blank = none)</label><input id="uqTime" type="number" min="1" max="300" placeholder="none"></div>
+    <div><label>Negative marking</label><select id="uqNeg"><option value="0">None</option><option value="0.25">−0.25</option><option value="0.33">−0.33</option><option value="0.5">−0.5</option><option value="1">−1</option></select></div></div>
+    <div class="row" style="margin-top:14px;"><button class="btn secondary" data-x>Cancel</button><button class="btn" data-ok>Create</button></div></div>`;
+  o.addEventListener('mousedown', e=>{ if(e.target===o) o.remove(); });
+  document.body.appendChild(o);
+  o.querySelector('[data-x]').onclick = ()=>o.remove();
+  o.querySelector('[data-ok]').onclick = async()=>{
+    const g = id=>{ const e=o.querySelector('#'+id); return e ? e.value : ''; };
+    const from = cloze ? null : parseInt(g('uqFrom'),10), to = cloze ? null : parseInt(g('uqTo'),10);
+    if(!cloze && (!(from>=1) || !(to>=from) || to>n.qcount)){ toast('Check the question range (1 – '+n.qcount+')'); return; }
+    const tm = parseInt(g('uqTime'),10);
+    busy(true);
+    try{
+      const r = await rpc('create_user_quiz', {p_file_id:fileId, p_name:g('uqName').trim(), p_from:from, p_to:to, p_time:tm>0?tm:null, p_neg:parseFloat(g('uqNeg'))||0});
+      o.remove(); state.myQuizzes = null; rememberCode(r.code);
+      shareModal(r.code, r.name, r.count, true);
+    }catch(e){ toast(dbErr(e)+(/function .*does not exist|schema cache/i.test(dbErr(e))?' (run update_library.sql first)':'')); }
+    finally{ busy(false); }
+  };
+}
+function quizLink(code){ return location.origin + location.pathname + '#quiz=' + code; }
+function copyText(t, msg){ if(navigator.clipboard) navigator.clipboard.writeText(t).then(()=>toast(msg), ()=>toast(t)); else toast(t); }
+function shareModal(code, name, count, fresh){
+  const o = document.createElement('div'); o.className='overlay';
+  o.innerHTML = `<div class="modal"><h3>${fresh?'✅ Quiz ready':'⧉ Share quiz'}</h3><p class="hint">${escapeHtml(name||'')}${count?' · '+count+' Q':''}. Friends enter this code in “Take a Quiz”; everyone who takes it appears on the leaderboard.</p>
+    <div class="code-big" data-c>${code}</div>
+    <div class="row" style="flex-wrap:wrap;gap:8px;"><button class="btn secondary" data-cc>Copy code</button><button class="btn secondary" data-cl>Copy link</button>
+    <button class="btn secondary" data-x>Close</button>${fresh?'<button class="btn" data-go>▶ Start now</button>':''}</div></div>`;
+  o.addEventListener('mousedown', e=>{ if(e.target===o) o.remove(); });
+  document.body.appendChild(o);
+  o.querySelector('[data-c]').onclick = ()=>copyText(code,'Code '+code+' copied');
+  o.querySelector('[data-cc]').onclick = ()=>copyText(code,'Code '+code+' copied');
+  o.querySelector('[data-cl]').onclick = ()=>copyText(quizLink(code),'Link copied');
+  o.querySelector('[data-x]').onclick = ()=>{ o.remove(); render(); };
+  const go = o.querySelector('[data-go]'); if(go) go.onclick = ()=>{ o.remove(); startQuiz(code); };
+}
+function shareMyQuiz(code){ const x = (state.myQuizzes||[]).find(q=>q.code===code); shareModal(code, x&&x.name, x&&x.count, false); }
+async function deleteMyQuiz(code){
+  if(!confirm('Delete this quiz? Its leaderboard will be removed too.')) return;
+  busy(true);
+  try{ await rpc('delete_my_quiz', {p_code:code}); state.myQuizzes = null; toast('Deleted'); }
+  catch(e){ toast('Could not delete — '+dbErr(e)); }
+  finally{ busy(false); }
+  render();
+}
+
+/* ---------------- FLASHCARDS ---------------- */
+async function openCards(fid){
+  busy(true);
+  try{
+    const r = await rpc('file_cards', {p_file_id:fid});
+    await loadBookmarksForFile(fid).catch(()=>{});
+    const items = (r.items||[]).map((it,i)=>Object.assign({}, it, {_i:i, _qid:qidOf(it)}));
+    state.cards = {fid, name:r.name, items, order:items.map((_,i)=>i), filter:'all', shown:60, open:{}, all:false};
+    state.view='cards'; render(); window.scrollTo(0,0);
+  }catch(e){ toast(dbErr(e)); }
+  finally{ busy(false); }
+}
+function cardBm(it){ return (state.bookmarks||[]).some(b=>b.fileId===state.cards.fid && b.qid===it._qid); }
+function renderCards(){
+  const c = state.cards; if(!c) return '<p>Nothing open.</p>';
+  const list = c.order.map(i=>c.items[i]).filter(it=>c.filter==='all' || cardBm(it));
+  const shown = list.slice(0, c.shown);
+  const bmN = c.items.filter(cardBm).length;
+  const card = it=>{
+    const open = c.all || c.open[it._i], on = cardBm(it);
+    const opts = it.options.map((o,k)=>`<div class="bm-opt ${k===it.correctIndex?'ok':''}">${String.fromCharCode(65+k)}. ${fmtExp(o)}${k===it.correctIndex?' ✓':''}</div>`).join('');
+    return `<div class="fc-card ${open?'open':''}" id="fc${it._i}" onclick="cardTap(${it._i})">
+      <div class="fc-top"><b>#${it._i+1}</b><span class="sp"></span><button class="fc-star ${on?'on':''}" onclick="cardBmToggle(${it._i},event)" title="Bookmark">${on?'★':'☆'}</button></div>
+      <div class="fc-q">${fmtExp(it.question)}</div>
+      <div class="fc-hint">tap to show answer</div>
+      <div class="fc-ans">${opts}${it.explanation?`<div class="bm-exp">${fmtExp(it.explanation)}</div>`:''}</div></div>`;
+  };
+  return `
+    <div class="toolbar"><button class="btn secondary small" onclick="state.view='explore';render()">⟵ Library</button>
+      <span class="sp"></span>
+      <button class="btn small ${c.filter==='all'?'':'secondary'}" onclick="cardsFilter('all')">All (${c.items.length})</button>
+      <button class="btn small ${c.filter==='bm'?'':'secondary'}" onclick="cardsFilter('bm')">★ Bookmarked (${bmN})</button>
+      <button class="btn small secondary" onclick="cardsShuffle()">🔀 Shuffle</button>
+      <button class="btn small secondary" onclick="cardsRevealAll()">${c.all?'Hide all':'Reveal all'}</button>
+      <button class="btn small secondary" onclick="openUserQuizDialog('${c.fid}')">📝 Quiz</button></div>
+    <h3 style="margin:6px 0 12px;">🃏 ${escapeHtml(c.name)}</h3>
+    ${shown.length ? `<div class="fc-grid">${shown.map(card).join('')}</div>` : `<div class="qb-empty"><div class="qb-empty-ic">⭐</div><b>No bookmarked cards yet</b><span>Tap ☆ on a card to save it.</span></div>`}
+    ${list.length>shown.length ? `<div style="text-align:center;margin:14px;"><button class="btn secondary" onclick="state.cards.shown+=60;render()">Show more (${list.length-shown.length})</button></div>` : ''}`;
+}
+function cardTap(i){ const c=state.cards; c.open[i]=!c.open[i]; const e=document.getElementById('fc'+i); if(e) e.classList.toggle('open', !!(c.all||c.open[i])); }
+function cardsFilter(f){ state.cards.filter=f; state.cards.shown=60; render(); }
+function cardsShuffle(){ const c=state.cards; c.order = shuffleArray(c.order); render(); }
+function cardsRevealAll(){ const c=state.cards; c.all=!c.all; if(!c.all) c.open={}; render(); }
+async function cardBmToggle(i, ev){
+  ev.stopPropagation();
+  const c = state.cards, it = c.items[i]; if(!state.bookmarks) state.bookmarks = [];
+  const idx = state.bookmarks.findIndex(b=>b.fileId===c.fid && b.qid===it._qid);
+  if(idx>=0){
+    const was = state.bookmarks.splice(idx,1)[0]; render();
+    if(!(await persistBookmark('remove', was))){ toast('Could not remove — check connection'); await loadBookmarks(true); render(); }
+    return;
+  }
+  const entry = {fileId:c.fid, fileName:c.name, qid:it._qid, question:it.question, options:it.options, correctIndex:it.correctIndex, explanation:it.explanation||'', addedAt:Date.now()};
+  state.bookmarks.push(entry); render(); toast('🔖 Bookmarked');
+  if(!(await persistBookmark('add', entry))){ toast('Could not save bookmark — check connection'); await loadBookmarks(true); render(); }
+}
+
 /* ---------------- new in v2 ---------------- */
 function buildTree(rows){
   const by = {};
   rows.forEach(r=>{
     by[r.id] = r.type==='folder'
-      ? {id:r.id, type:'folder', name:r.name, children:[], autoMistakes:!!r.auto_mistakes, noMistakes:!!r.no_mistakes}
-      : {id:r.id, type:'chapter', name:r.name, qcount:r.qcount, bankType:r.bank_type, noMistakes:!!r.no_mistakes, quizzes:[]};
+      ? {id:r.id, type:'folder', name:r.name, children:[], autoMistakes:!!r.auto_mistakes, noMistakes:!!r.no_mistakes, libHidden:!!r.lib_hidden}
+      : {id:r.id, type:'chapter', name:r.name, qcount:r.qcount, bankType:r.bank_type, noMistakes:!!r.no_mistakes, libHidden:!!r.lib_hidden, quizzes:[]};
   });
   const roots = [];
   rows.forEach(r=>{
@@ -3301,9 +3595,11 @@ function buildTree(rows){
 
 async function fetchTree(){
   let rows;
-  try{ rows = await qryAll(()=>sb.from('nodes').select('id,parent_id,type,name,bank_type,qcount,auto_mistakes,no_mistakes').order('created_at').order('id')); }
-  catch(e){   // update SQL not run yet: older columns only
-    rows = await qryAll(()=>sb.from('nodes').select('id,parent_id,type,name,bank_type,qcount,auto_mistakes').order('created_at').order('id'));
+  const base = 'id,parent_id,type,name,bank_type,qcount,auto_mistakes';
+  const chain = [base+',no_mistakes,lib_hidden', base+',no_mistakes', base];
+  for(let i=0;i<chain.length;i++){
+    try{ rows = await qryAll(()=>sb.from('nodes').select(chain[i]).order('created_at').order('id')); break; }
+    catch(e){ if(i===chain.length-1) throw e; }   // update SQL not run yet: fewer columns
   }
   structureCache = buildTree(rows);
   try{ localStorage.setItem('qb_tree', JSON.stringify(rows)); }catch(e){}
@@ -3319,12 +3615,16 @@ function quizFromRow(r){
 }
 
 async function apiFileQuizzes(fileId){
-  const rows = await qry(sb.from('quizzes').select(QCOLS).eq('file_id', fileId).order('created_at', {ascending:false}));
+  let rows;
+  try{ rows = await qry(sb.from('quizzes').select(QCOLS).eq('file_id', fileId).is('created_by', null).order('created_at', {ascending:false})); }
+  catch(e){ rows = await qry(sb.from('quizzes').select(QCOLS).eq('file_id', fileId).order('created_at', {ascending:false})); }
   return rows.map(quizFromRow);
 }
 
 async function apiQuizCounts(){
-  const rows = await qryAll(()=>sb.from('quizzes').select('code,file_id').order('code'));
+  let rows;
+  try{ rows = await qryAll(()=>sb.from('quizzes').select('code,file_id').is('created_by', null).order('code')); }
+  catch(e){ rows = await qryAll(()=>sb.from('quizzes').select('code,file_id').order('code')); }
   const m = {}; rows.forEach(r=>{ if(r.file_id) m[r.file_id] = (m[r.file_id]||0)+1; });
   return m;
 }
