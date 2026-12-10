@@ -432,17 +432,18 @@
   .uq-form input,.uq-form select{width:100%; padding:9px 10px; border-radius:8px; border:1px solid var(--card-border); background:var(--card-bg,#fff); color:inherit; font:inherit; box-sizing:border-box;}
   .uq-two{display:flex; gap:10px;} .uq-two>div{flex:1;}
   /* flashcards */
-  .fc-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:10px; align-items:start;}
-  .fc-card{border:1px solid var(--card-border); border-radius:12px; padding:12px; background:var(--card-bg,rgba(255,255,255,.04)); cursor:pointer;}
-  .fc-card:hover{border-color:var(--chalk-yellow);}
-  .fc-top{display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:.78rem; opacity:.8;}
+  .fc-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:10px;}
+  .fc-card{height:300px; display:flex; flex-direction:column; border:1px solid var(--card-border); border-radius:12px; padding:12px; background:var(--card-bg,rgba(255,255,255,.04)); cursor:pointer; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; outline:none;}
+  .fc-card.open{border-color:var(--chalk-yellow);}
+  .fc-top{display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:.78rem; opacity:.85; flex:none;}
   .fc-top .sp{flex:1;}
-  .fc-star{background:none; border:none; font-size:1.25rem; cursor:pointer; color:inherit; padding:0 4px;} .fc-star.on{color:var(--chalk-yellow);}
-  .fc-q{font-weight:600; line-height:1.4; overflow-wrap:anywhere;}
-  .fc-hint{font-size:.75rem; opacity:.6; margin-top:8px;}
-  .fc-ans{display:none; margin-top:10px; padding-top:8px; border-top:1px dashed var(--card-border);}
-  .fc-card.open .fc-ans{display:block; animation:bmGrow .18s ease-out;}
-  .fc-card.open .fc-hint{display:none;}
+  .fc-star{background:none; border:none; font-size:1.3rem; cursor:pointer; color:inherit; padding:0 4px; -webkit-tap-highlight-color:transparent;} .fc-star.on{color:var(--chalk-yellow);}
+  .fc-face{flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain;}
+  .fc-back{display:none;}
+  .fc-card.open .fc-front{display:none;} .fc-card.open .fc-back{display:block;}
+  .fc-q{font-weight:600; line-height:1.4; overflow-wrap:anywhere; margin-bottom:8px;}
+  .fc-tag{font-size:.7rem; letter-spacing:.5px; text-transform:uppercase; opacity:.6;}
+  .fc-hint{flex:none; font-size:.72rem; opacity:.55; margin-top:6px; text-align:center;}
   .qb-badge.pr{background:rgba(86,160,255,.16); color:#8ec1ff;}
   .qb-badge.new{background:rgba(240,180,41,.16); color:var(--chalk-yellow);}
   .qb-badge.ok{background:rgba(74,222,128,.14); color:var(--pen-green);}
@@ -3539,13 +3540,14 @@ function renderCards(){
   const shown = list.slice(0, c.shown);
   const bmN = c.items.filter(cardBm).length;
   const card = it=>{
-    const open = c.all || c.open[it._i], on = cardBm(it);
-    const opts = it.options.map((o,k)=>`<div class="bm-opt ${k===it.correctIndex?'ok':''}">${String.fromCharCode(65+k)}. ${fmtExp(o)}${k===it.correctIndex?' ✓':''}</div>`).join('');
+    const open = !!c.open[it._i], on = cardBm(it);
+    const opts = it.options.map((o,k)=>`<div class="bm-opt">${String.fromCharCode(65+k)}. ${fmtExp(o)}</div>`).join('');
+    const ci = it.correctIndex;
     return `<div class="fc-card ${open?'open':''}" id="fc${it._i}" onclick="cardTap(${it._i})">
-      <div class="fc-top"><b>#${it._i+1}</b><span class="sp"></span><button class="fc-star ${on?'on':''}" onclick="cardBmToggle(${it._i},event)" title="Bookmark">${on?'★':'☆'}</button></div>
-      <div class="fc-q">${fmtExp(it.question)}</div>
-      <div class="fc-hint">tap to show answer</div>
-      <div class="fc-ans">${opts}${it.explanation?`<div class="bm-exp">${fmtExp(it.explanation)}</div>`:''}</div></div>`;
+      <div class="fc-top"><b>#${it._i+1}</b><span class="fc-tag">${open?'Answer':'Question'}</span><span class="sp"></span><button class="fc-star ${on?'on':''}" onclick="cardBmToggle(${it._i},event)" title="Bookmark">${on?'★':'☆'}</button></div>
+      <div class="fc-face fc-front"><div class="fc-q">${fmtExp(it.question)}</div>${opts}</div>
+      <div class="fc-face fc-back"><div class="bm-opt ok">${String.fromCharCode(65+ci)}. ${fmtExp(it.options[ci])} ✓</div>${it.explanation?`<div class="bm-exp">${fmtExp(it.explanation)}</div>`:''}</div>
+      <div class="fc-hint">${open?'tap to see question':'tap to see answer'}</div></div>`;
   };
   return `
     <div class="toolbar"><button class="btn secondary small" onclick="state.view='explore';render()">⟵ Library</button>
@@ -3559,10 +3561,11 @@ function renderCards(){
     ${shown.length ? `<div class="fc-grid">${shown.map(card).join('')}</div>` : `<div class="qb-empty"><div class="qb-empty-ic">⭐</div><b>No bookmarked cards yet</b><span>Tap ☆ on a card to save it.</span></div>`}
     ${list.length>shown.length ? `<div style="text-align:center;margin:14px;"><button class="btn secondary" onclick="state.cards.shown+=60;render()">Show more (${list.length-shown.length})</button></div>` : ''}`;
 }
-function cardTap(i){ const c=state.cards; c.open[i]=!c.open[i]; const e=document.getElementById('fc'+i); if(e) e.classList.toggle('open', !!(c.all||c.open[i])); }
+function cardTap(i){ const c=state.cards; c.open[i] = !c.open[i]; const e=document.getElementById('fc'+i); if(!e) return; const o = !!c.open[i];
+  e.classList.toggle('open', o); const t=e.querySelector('.fc-tag'), h=e.querySelector('.fc-hint'); if(t) t.textContent=o?'Answer':'Question'; if(h) h.textContent=o?'tap to see question':'tap to see answer'; }
 function cardsFilter(f){ state.cards.filter=f; state.cards.shown=60; render(); }
 function cardsShuffle(){ const c=state.cards; c.order = shuffleArray(c.order); render(); }
-function cardsRevealAll(){ const c=state.cards; c.all=!c.all; if(!c.all) c.open={}; render(); }
+function cardsRevealAll(){ const c=state.cards; c.all=!c.all; c.open={}; if(c.all) c.items.forEach(it=>{ c.open[it._i]=true; }); render(); }
 async function cardBmToggle(i, ev){
   ev.stopPropagation();
   const c = state.cards, it = c.items[i]; if(!state.bookmarks) state.bookmarks = [];
