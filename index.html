@@ -3374,9 +3374,9 @@ async function togglePin(id, ev){
   try{ localStorage.setItem(pinsKey(), JSON.stringify(state.pins)); }catch(e){}
   render(); toast(on ? '📌 Pinned' : 'Unpinned');
   try{
-    if(on) await qry(sb.from('pins').upsert({user_id:state.uid, node_id:id}, {onConflict:'user_id,node_id'}));
+    if(on){ try{ await qry(sb.from('pins').insert({user_id:state.uid, node_id:id})); }catch(e){ if(!(e && (e.code==='23505' || /duplicate/i.test(dbErr(e))))) throw e; } }
     else await qry(sb.from('pins').delete().eq('node_id', id));
-  }catch(e){ toast('Could not save pin — did you run update_library.sql?'); }
+  }catch(e){ console.error(e); toast('Could not save pin — '+dbErr(e)); }
 }
 function libVisible(n){ return state.isAdmin || !n.libHidden; }
 function libFiles(n){   // usable files under a node (Library-visible, has questions)
