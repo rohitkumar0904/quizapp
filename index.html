@@ -454,6 +454,9 @@
   .qb-card-bottom .code-chip{flex:none;}
   .qb-copy{opacity:.6; font-size:.8em;}
   .qb-go{flex:1; justify-content:center; text-align:center;}
+  .qb-card-bottom .btn{height:36px; padding:0 14px; font-size:.85rem; line-height:1; display:inline-flex; align-items:center; justify-content:center; white-space:nowrap;}
+  .qb-card-bottom .code-chip{height:36px; display:inline-flex; align-items:center;}
+  .qb-card-bottom .btn.small{padding:0 10px;}
   .qb-empty{margin-top:26px; text-align:center; padding:26px 16px; border:1.5px dashed var(--card-border); border-radius:14px; display:flex; flex-direction:column; gap:6px; color:var(--chalk-dim); font-size:.82rem;}
   .qb-empty b{color:var(--chalk); font-size:.95rem;}
   .qb-empty-ic{font-size:1.8rem;}
@@ -742,7 +745,7 @@
 <script>
 /* ---------------- backend: Supabase login + data ---------------- */
 // 1) Create a Supabase project, 2) run sql/schema.sql, 3) paste the two values below. (See SETUP.md)
-const SUPABASE_URL = 'https://grjkncsxczavbbphqvmj.supabase.co';
+const SUPABASE_URL = 'sb_publishable_b6oxul3CZbT4iyVjS9hACQ_Ao3fBytk';
 const SUPABASE_ANON_KEY = 'sb_publishable_b6oxul3CZbT4iyVjS9hACQ_Ao3fBytk';
 const CONFIGURED = /^https:\/\//.test(SUPABASE_URL) && !/^PASTE/.test(SUPABASE_ANON_KEY);
 const sb = (CONFIGURED && window.supabase)
