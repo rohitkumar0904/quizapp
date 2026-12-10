@@ -2111,6 +2111,7 @@ function openModeDialog(quiz, info){
       <button class="btn" data-smart>🎯 Bookmarked + new (${smart.length})</button>
       ${marked.length>0 && marked.length<smart.length ? `<button class="btn secondary" data-only>🔖 Only bookmarked (${marked.length})</button>` : ''}
       <button class="btn secondary" data-full>▶ Full quiz (${total})</button>
+      <button class="btn secondary" data-rev>🃏 Revise as flashcards first</button>
       <button class="btn secondary" data-x>Cancel</button>
     </div>
     <p class="hint" style="margin-top:10px;">Full quiz counts on the leaderboard. The other two are practice rounds — not ranked, but they still count in your activity.</p></div>`;
@@ -2118,6 +2119,7 @@ function openModeDialog(quiz, info){
   const close = ()=>o.remove();
   o.querySelector('[data-x]').onclick = close;
   o.querySelector('[data-full]').onclick = ()=>{ close(); beginAttempt(quiz); };
+  o.querySelector('[data-rev]').onclick = ()=>{ close(); reviseQuiz(quiz.id); };
   o.querySelector('[data-smart]').onclick = ()=>{ close(); beginAttempt(buildServerPractice(quiz, smart, 'smart', '🎯 '+quiz.name+' — bookmarked + new'), true); };
   const only = o.querySelector('[data-only]');
   if(only) only.onclick = ()=>{ close(); beginAttempt(buildServerPractice(quiz, marked, 'bookmarked', '🔖 '+quiz.name+' — bookmarked'), true); };
@@ -2271,6 +2273,7 @@ async function renderBrowse(){
       <div class="qb-chips">${chips}</div>
       <div class="qb-card-bottom">
         <button type="button" class="code-chip" onclick="copyCode('${x.id}')" title="Tap to copy">${x.id} <span class="qb-copy">⧉</span></button>
+        ${x.type==='mcq'&&x.fileId ? `<button class="btn secondary small" onclick="reviseQuiz('${x.id}')" title="Revise as flashcards first">🃏</button>` : ''}
         <button class="btn ${d||pr?'secondary':''} qb-go" onclick="startQuiz('${x.id}')">${d||pr?'🔁 Attempt again':'▶ Start quiz'}</button>
       </div>
     </div>`;}).join('');
@@ -3452,6 +3455,7 @@ async function renderExplore(){
     if(list.length) mine = `<h3 class="ex-sec">My quizzes</h3><div class="ex-list">${list.map(x=>`<div class="ex-row"><div class="ex-main">
       <div class="ex-name">${escapeHtml(x.name)}</div><div class="ex-sub">${x.count} Q${x.time_limit_min?' · ⏱ '+x.time_limit_min+' min':''} · code <b>${x.code}</b></div>
       <div class="ex-acts"><button class="btn small" onclick="startQuiz('${x.code}')">▶ Start</button>
+      <button class="btn small secondary" onclick="reviseQuiz('${x.code}')">🃏 Revise</button>
       <button class="btn small secondary" onclick="shareMyQuiz('${x.code}')">⧉ Share</button>
       <button class="btn small secondary" onclick="openLeaderboardDialog('${x.code}')">🏆</button>
       <button class="btn small danger" onclick="deleteMyQuiz('${x.code}')">🗑</button></div></div></div>`).join('')}</div>`;
@@ -3521,14 +3525,51 @@ async function deleteMyQuiz(code){
   render();
 }
 
+/* ---------------- REVISE A QUIZ AS FLASHCARDS (before attempting) ---------------- */
+function reviseQuiz(code){
+  requireName(async()=>{
+    code = String(code||'').trim().toUpperCase();
+    busy(true);
+    let quiz, seen;
+    try{
+      const pre = state.quizPre && state.quizPre[code];
+      quiz = (pre && Date.now()-pre.t < 300000) ? pre.q : await rpc('get_quiz', {p_code:code});
+      if(!quiz){ busy(false); toast('No quiz found with that code'); return; }
+      if(quiz.type!=='mcq' || !quiz.chapterId){ busy(false); toast('Flashcards are only for single-file MCQ quizzes'); return; }
+      [seen] = await Promise.all([ loadSeenForFile(quiz.chapterId), loadBookmarksForFile(quiz.chapterId) ]);
+    }catch(e){ busy(false); toast('Could not load — '+dbErr(e)); return; }
+    busy(false);
+    const fid = quiz.chapterId;
+    const isMarked = q => state.bookmarks.some(b=>b.fileId===fid && b.qid===qidOf(q));
+    const all = quiz.questions.map(qidOf);
+    const fresh = quiz.questions.filter(q=>!seen.has(qidOf(q))).map(qidOf);
+    const marked = quiz.questions.filter(isMarked).map(qidOf);
+    const smart = quiz.questions.filter(q=>isMarked(q) || !seen.has(qidOf(q))).map(qidOf);
+    const opts = [['All questions', all, true], ['🆕 New only', fresh, fresh.length>0 && fresh.length<all.length],
+      ['🎯 Bookmarked + new', smart, smart.length>0 && smart.length<all.length && smart.length!==fresh.length],
+      ['🔖 Only bookmarked', marked, marked.length>0 && marked.length<all.length]].filter(x=>x[2]);
+    const o = document.createElement('div'); o.className='overlay';
+    o.innerHTML = `<div class="modal"><h3>🃏 Revise first</h3><p class="hint">${escapeHtml(quiz.name)} — which questions do you want as flashcards?</p>
+      <div class="mode-btns">${opts.map((x,i)=>`<button class="btn ${i?'secondary':''}" data-i="${i}">${x[0]} (${x[1].length})</button>`).join('')}<button class="btn secondary" data-x>Cancel</button></div></div>`;
+    o.addEventListener('mousedown', e=>{ if(e.target===o) o.remove(); });
+    o.addEventListener('click', e=>{ const t = e.target; if(t.hasAttribute('data-x')) o.remove();
+      else if(t.hasAttribute('data-i')){ const x = opts[+t.getAttribute('data-i')]; o.remove(); openCards(fid, {qids:new Set(x[1]), title:quiz.name, code}); } });
+    document.body.appendChild(o);
+  });
+}
+
 /* ---------------- FLASHCARDS ---------------- */
-async function openCards(fid){
+async function openCards(fid, opt){
+  opt = opt || {};
   busy(true);
   try{
     const r = await rpc('file_cards', {p_file_id:fid});
     await loadBookmarksForFile(fid).catch(()=>{});
-    const items = (r.items||[]).map((it,i)=>Object.assign({}, it, {_i:i, _qid:qidOf(it)}));
-    state.cards = {fid, name:r.name, items, order:items.map((_,i)=>i), filter:'all', shown:60, open:{}, all:false};
+    let items = (r.items||[]).map(it=>Object.assign({}, it, {_qid:qidOf(it)}));
+    if(opt.qids) items = items.filter(it=>opt.qids.has(it._qid));
+    items.forEach((it,i)=>{ it._i = i; });
+    if(!items.length){ toast('No cards to show'); return; }
+    state.cards = {fid, name:(opt.title||r.name), items, order:items.map((_,i)=>i), filter:'all', shown:60, open:{}, all:false, back:state.view, quizCode:opt.code||null};
     state.view='cards'; render(); window.scrollTo(0,0);
   }catch(e){ toast(dbErr(e)); }
   finally{ busy(false); }
@@ -3550,13 +3591,13 @@ function renderCards(){
       <div class="fc-hint">${open?'tap to see question':'tap to see answer'}</div></div>`;
   };
   return `
-    <div class="toolbar"><button class="btn secondary small" onclick="state.view='explore';render()">⟵ Library</button>
+    <div class="toolbar"><button class="btn secondary small" onclick="state.view=state.cards.back||'explore';render()">⟵ Back</button>
       <span class="sp"></span>
       <button class="btn small ${c.filter==='all'?'':'secondary'}" onclick="cardsFilter('all')">All (${c.items.length})</button>
       <button class="btn small ${c.filter==='bm'?'':'secondary'}" onclick="cardsFilter('bm')">★ Bookmarked (${bmN})</button>
       <button class="btn small secondary" onclick="cardsShuffle()">🔀 Shuffle</button>
       <button class="btn small secondary" onclick="cardsRevealAll()">${c.all?'Hide all':'Reveal all'}</button>
-      <button class="btn small secondary" onclick="openUserQuizDialog('${c.fid}')">📝 Quiz</button></div>
+      ${c.quizCode ? `<button class="btn small" onclick="startQuiz('${c.quizCode}')">▶ Start quiz</button>` : `<button class="btn small secondary" onclick="openUserQuizDialog('${c.fid}')">📝 Quiz</button>`}</div>
     <h3 style="margin:6px 0 12px;">🃏 ${escapeHtml(c.name)}</h3>
     ${shown.length ? `<div class="fc-grid">${shown.map(card).join('')}</div>` : `<div class="qb-empty"><div class="qb-empty-ic">⭐</div><b>No bookmarked cards yet</b><span>Tap ☆ on a card to save it.</span></div>`}
     ${list.length>shown.length ? `<div style="text-align:center;margin:14px;"><button class="btn secondary" onclick="state.cards.shown+=60;render()">Show more (${list.length-shown.length})</button></div>` : ''}`;
