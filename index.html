@@ -446,6 +446,20 @@
   .lv-filter button{border:1.5px solid var(--card-border); background:transparent; color:inherit; border-radius:999px; padding:5px 11px; font:inherit; font-size:.8rem; cursor:pointer;}
   .lv-filter button.on{background:var(--chalk-yellow); border-color:var(--chalk-yellow); color:#2B2210;}
   .bm-row .lv-btns{margin-right:6px;}
+
+  /* flashcards: full-screen mode (site header/footer hidden) */
+  body.fc-mode{padding:8px;}
+  body.fc-mode #app{max-width:none;}
+  body.fc-mode .board-frame{border-width:6px; padding:10px 12px 20px;}
+  body.fc-mode .header, body.fc-mode .user-badge, body.fc-mode .site-footer{display:none;}
+  .fc-head{position:sticky; top:0; z-index:20; background:var(--board); margin:-10px -12px 12px; padding:10px 12px 8px; border-bottom:1px solid var(--card-border);}
+  .fc-head-r1{display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:8px;}
+  .fc-head-r1 .btn{height:32px; padding:0 12px; font-size:.82rem; display:inline-flex; align-items:center;}
+  .fc-head-r1 .sp{flex:1;}
+  .fc-title{font-weight:700; font-size:1rem; min-width:0; flex:0 1 auto; max-width:46vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .fc-head .lv-filter{margin:0; align-items:center;}
+  .fc-count{margin-left:auto; font-size:.75rem; opacity:.6;}
+  @media (min-width:700px){ .fc-grid{grid-template-columns:repeat(auto-fill,minmax(260px,1fr));} }
   /* flashcards */
   .fc-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:10px;}
   .fc-card{height:300px; display:flex; flex-direction:column; border:1px solid var(--card-border); border-radius:12px; padding:12px; background:var(--card-bg,rgba(255,255,255,.04)); cursor:pointer; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; outline:none;}
@@ -1009,6 +1023,7 @@ async function render(){
 }
 async function renderInner(){
   const app = document.getElementById('app');
+  document.body.classList.toggle('fc-mode', state.view==='cards');
   let inner = '';
   if(state.view==='home') inner = renderHome();
   else if(state.view==='name-gate') inner = renderNameGate();
@@ -3695,15 +3710,19 @@ function renderCards(){
       <div class="fc-hint">${open?'tap to see question':'tap to see answer'}</div></div>`;
   };
   return `
-    <div class="toolbar"><button class="btn secondary small" onclick="state.view=state.cards.back||'explore';render()">⟵ Back</button>
-      <span class="sp"></span>
-      <button class="btn small ${c.filter==='all'?'':'secondary'}" onclick="cardsFilter('all')">All (${c.items.length})</button>
-      <button class="btn small ${c.filter==='bm'?'':'secondary'}" onclick="cardsFilter('bm')">★ Bookmarked (${bmN})</button>
-      <button class="btn small secondary" onclick="cardsShuffle()">🔀 Shuffle</button>
-      <button class="btn small secondary" onclick="cardsRevealAll()">${c.all?'Hide all':'Reveal all'}</button>
-      ${c.quizCode ? `<button class="btn small" onclick="startQuiz('${c.quizCode}')">▶ Start quiz</button>` : `<button class="btn small secondary" onclick="openUserQuizDialog('${c.fid}')">📝 Quiz</button>`}</div>
-    <h3 style="margin:6px 0 10px;">🃏 ${escapeHtml(c.name)}</h3>
-    <div class="lv-filter">${[['all','All levels'],['H','🔴 Hard'],['N','🟡 Normal'],['E','🟢 Easy'],['U','⚪ Unrated']].map(([k,t])=>`<button class="${c.lvf===k?'on':''}" onclick="cardsLevel('${k}')">${t} (${lvCount(k)})</button>`).join('')}</div>
+    <div class="fc-head">
+      <div class="fc-head-r1">
+        <button class="btn secondary small" onclick="state.view=state.cards.back||'explore';render()">⟵ Back</button>
+        <div class="fc-title" title="${escapeHtml(c.name)}">🃏 ${escapeHtml(c.name)}</div>
+        <span class="sp"></span>
+        <button class="btn small ${c.filter==='all'?'':'secondary'}" onclick="cardsFilter('all')">All (${c.items.length})</button>
+        <button class="btn small ${c.filter==='bm'?'':'secondary'}" onclick="cardsFilter('bm')">★ ${bmN}</button>
+        <button class="btn small secondary" onclick="cardsShuffle()">🔀 Shuffle</button>
+        <button class="btn small secondary" onclick="cardsRevealAll()">${c.all?'Hide all':'Reveal all'}</button>
+        ${c.quizCode ? `<button class="btn small" onclick="startQuiz('${c.quizCode}')">▶ Start quiz</button>` : `<button class="btn small secondary" onclick="openUserQuizDialog('${c.fid}')">📝 Quiz</button>`}
+      </div>
+      <div class="lv-filter">${[['all','All levels'],['H','🔴 Hard'],['N','🟡 Normal'],['E','🟢 Easy'],['U','⚪ Unrated']].map(([k,t])=>`<button class="${c.lvf===k?'on':''}" onclick="cardsLevel('${k}')">${t} (${lvCount(k)})</button>`).join('')}<span class="fc-count">${list.length} shown</span></div>
+    </div>
     ${shown.length ? `<div class="fc-grid">${shown.map(card).join('')}</div>` : `<div class="qb-empty"><div class="qb-empty-ic">⭐</div><b>No bookmarked cards yet</b><span>Tap ☆ on a card to save it.</span></div>`}
     ${list.length>shown.length ? `<div style="text-align:center;margin:14px;"><button class="btn secondary" onclick="state.cards.shown+=60;render()">Show more (${list.length-shown.length})</button></div>` : ''}`;
 }
