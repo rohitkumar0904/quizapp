@@ -452,13 +452,24 @@
   body.fc-mode #app{max-width:none;}
   body.fc-mode .board-frame{border-width:6px; padding:10px 12px 20px;}
   body.fc-mode .header, body.fc-mode .user-badge, body.fc-mode .site-footer{display:none;}
-  .fc-head{position:sticky; top:0; z-index:20; background:var(--board); margin:-10px -12px 12px; padding:10px 12px 8px; border-bottom:1px solid var(--card-border);}
-  .fc-head-r1{display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:8px;}
-  .fc-head-r1 .btn{height:32px; padding:0 12px; font-size:.82rem; display:inline-flex; align-items:center;}
-  .fc-head-r1 .sp{flex:1;}
+  .fc-head{position:sticky; top:0; z-index:20; background:var(--board); margin:-10px -12px 12px; padding:10px 12px 8px; border-bottom:1px solid var(--card-border); display:flex; flex-wrap:wrap; gap:6px 6px; align-items:center;}
+  .fc-head .btn{height:32px; padding:0 12px; font-size:.82rem; display:inline-flex; align-items:center;}
+  .fc-head .sp{flex:1;}
+  .fc-panel{display:contents;}
+  .fc-acts{display:flex; gap:6px; flex-wrap:wrap; align-items:center;}
   .fc-title{font-weight:700; font-size:1rem; min-width:0; flex:0 1 auto; max-width:46vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
-  .fc-head .lv-filter{margin:0; align-items:center;}
+  .fc-head .lv-filter{margin:0; align-items:center; flex-basis:100%;}
   .fc-count{margin-left:auto; font-size:.75rem; opacity:.6;}
+  .fc-menu-btn{display:none !important; position:relative; width:36px; padding:0 !important; justify-content:center; font-size:1.1rem !important;}
+  .fc-dot{position:absolute; top:3px; right:3px; width:8px; height:8px; border-radius:50%; background:var(--chalk-yellow);}
+  @media (max-width:699px){
+    .fc-menu-btn{display:inline-flex !important;}
+    .fc-title{max-width:none; flex:1;} .fc-head .sp{display:none;}
+    .fc-panel{display:none; flex-basis:100%; padding-top:4px;}
+    .fc-head.open .fc-panel{display:block;}
+    .fc-acts{margin-bottom:8px;}
+    .fc-head .lv-filter{flex-wrap:wrap;}
+  }
   @media (min-width:700px){ .fc-grid{grid-template-columns:repeat(auto-fill,minmax(260px,1fr));} }
   /* flashcards */
   .fc-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:10px;}
@@ -3710,24 +3721,28 @@ function renderCards(){
       <div class="fc-hint">${open?'tap to see question':'tap to see answer'}</div></div>`;
   };
   return `
-    <div class="fc-head">
-      <div class="fc-head-r1">
-        <button class="btn secondary small" onclick="state.view=state.cards.back||'explore';render()">⟵ Back</button>
-        <div class="fc-title" title="${escapeHtml(c.name)}">🃏 ${escapeHtml(c.name)}</div>
-        <span class="sp"></span>
-        <button class="btn small ${c.filter==='all'?'':'secondary'}" onclick="cardsFilter('all')">All (${c.items.length})</button>
-        <button class="btn small ${c.filter==='bm'?'':'secondary'}" onclick="cardsFilter('bm')">★ ${bmN}</button>
-        <button class="btn small secondary" onclick="cardsShuffle()">🔀 Shuffle</button>
-        <button class="btn small secondary" onclick="cardsRevealAll()">${c.all?'Hide all':'Reveal all'}</button>
-        ${c.quizCode ? `<button class="btn small" onclick="startQuiz('${c.quizCode}')">▶ Start quiz</button>` : `<button class="btn small secondary" onclick="openUserQuizDialog('${c.fid}')">📝 Quiz</button>`}
+    <div class="fc-head ${c.menu?'open':''}" id="fcHead">
+      <button class="btn secondary small" onclick="state.view=state.cards.back||'explore';render()">⟵ Back</button>
+      <div class="fc-title" title="${escapeHtml(c.name)}">🃏 ${escapeHtml(c.name)}</div>
+      <span class="sp"></span>
+      <button class="btn small secondary fc-menu-btn" onclick="cardsMenu()" aria-label="Controls">${c.menu?'✕':'＋'}${(c.filter!=='all'||c.lvf!=='all')&&!c.menu?'<i class="fc-dot"></i>':''}</button>
+      <div class="fc-panel">
+        <div class="fc-acts">
+          <button class="btn small ${c.filter==='all'?'':'secondary'}" onclick="cardsFilter('all')">All (${c.items.length})</button>
+          <button class="btn small ${c.filter==='bm'?'':'secondary'}" onclick="cardsFilter('bm')">★ ${bmN}</button>
+          <button class="btn small secondary" onclick="cardsShuffle()">🔀 Shuffle</button>
+          <button class="btn small secondary" onclick="cardsRevealAll()">${c.all?'Hide all':'Reveal all'}</button>
+          ${c.quizCode ? `<button class="btn small" onclick="startQuiz('${c.quizCode}')">▶ Start quiz</button>` : `<button class="btn small secondary" onclick="openUserQuizDialog('${c.fid}')">📝 Quiz</button>`}
+        </div>
+        <div class="lv-filter">${[['all','All'],['H','🔴 Hard'],['N','🟡 Normal'],['E','🟢 Easy'],['U','⚪ Unrated']].map(([k,t])=>`<button class="${c.lvf===k?'on':''}" onclick="cardsLevel('${k}')">${t} (${lvCount(k)})</button>`).join('')}<span class="fc-count">${list.length} shown</span></div>
       </div>
-      <div class="lv-filter">${[['all','All levels'],['H','🔴 Hard'],['N','🟡 Normal'],['E','🟢 Easy'],['U','⚪ Unrated']].map(([k,t])=>`<button class="${c.lvf===k?'on':''}" onclick="cardsLevel('${k}')">${t} (${lvCount(k)})</button>`).join('')}<span class="fc-count">${list.length} shown</span></div>
     </div>
     ${shown.length ? `<div class="fc-grid">${shown.map(card).join('')}</div>` : `<div class="qb-empty"><div class="qb-empty-ic">⭐</div><b>No bookmarked cards yet</b><span>Tap ☆ on a card to save it.</span></div>`}
     ${list.length>shown.length ? `<div style="text-align:center;margin:14px;"><button class="btn secondary" onclick="state.cards.shown+=60;render()">Show more (${list.length-shown.length})</button></div>` : ''}`;
 }
 function cardTap(i){ const c=state.cards; c.open[i] = !c.open[i]; const e=document.getElementById('fc'+i); if(!e) return; const o = !!c.open[i];
   e.classList.toggle('open', o); const t=e.querySelector('.fc-tag'), h=e.querySelector('.fc-hint'); if(t) t.textContent=o?'Answer':'Question'; if(h) h.textContent=o?'tap to see question':'tap to see answer'; }
+function cardsMenu(){ const c=state.cards; c.menu=!c.menu; render(); }
 function cardsLevel(k){ state.cards.lvf=k; state.cards.shown=60; render(); }
 function cardsFilter(f){ state.cards.filter=f; state.cards.shown=60; render(); }
 function cardsShuffle(){ const c=state.cards; c.order = shuffleArray(c.order); render(); }
