@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Quiz Board</title>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#181A20">
+<meta name="theme-color" content="#13161e">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Quiz Board">
@@ -17,20 +17,20 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
 <style>
   :root{
-    --board:#181A20;
-    --board-dark:#101115;
-    --board-light:#22252C;
+    --board:#13161e;
+    --board-dark:#0d1018;
+    --board-light:#1c2130;
     --chalk:#ECEDEF;
-    --chalk-dim:#8B93A1;
-    --chalk-yellow:#F0B429;
+    --chalk-dim:#7c8b9e;
+    --chalk-yellow:#f5a832;
     --pen-red:#F16A63;
-    --pen-green:#4ADE80;
-    --wood:#2E313A;
-    --wood-dark:#1B1D22;
-    --card-bg:#1C1F26;
+    --pen-green:#51c279;
+    --wood:#252c3a;
+    --wood-dark:#0d1018;
+    --card-bg:#1c2130;
     --card-text:#ECEDEF;
-    --card-border:#333640;
-    --card-muted:#8B93A1;
+    --card-border:#2c3447;
+    --card-muted:#677387;
     --font-display:'Kalam',cursive;
     --font-body:'Space Grotesk',sans-serif;
     --font-mono:'JetBrains Mono',monospace;
@@ -39,7 +39,7 @@
   body{
     margin:0;
     min-height:100vh;
-    background:radial-gradient(ellipse at top, #262933 0%, #181A20 55%, #0C0D10 100%);
+    background:radial-gradient(ellipse at top, #1a2030 0%, #13161e 55%, #0d1018 100%);
     font-family:var(--font-body);
     color:var(--chalk);
     padding:20px;
@@ -131,7 +131,7 @@
     background:var(--board-dark); border:1px solid var(--card-border); border-radius:8px; padding:8px 12px; margin-bottom:14px;
   }
   .crumbs a{cursor:pointer; color:var(--chalk); padding:2px 6px; border-radius:5px; overflow-wrap:anywhere;}
-  .crumbs a:hover{background:rgba(240,180,41,.15); color:var(--chalk-yellow);}
+  .crumbs a:hover{background:rgba(245,168,50,.15); color:var(--chalk-yellow);}
   .crumbs a.cur{color:var(--chalk-yellow); font-weight:700; cursor:default;}
   .crumbs a.cur:hover{background:none;}
   .crumbs span{color:var(--chalk-dim);}
@@ -332,7 +332,7 @@
 
 
   .hist-actions{flex:1 1 100%; display:flex; gap:8px; flex-wrap:wrap; align-items:center; border-top:1px dashed var(--card-border); padding-top:8px;}
-  .lb-me{background:rgba(240,180,41,.14); border:1px solid var(--chalk-yellow); border-radius:8px; padding:8px 12px; margin-bottom:10px; font-size:.88rem;}
+  .lb-me{background:rgba(245,168,50,.14); border:1px solid var(--chalk-yellow); border-radius:8px; padding:8px 12px; margin-bottom:10px; font-size:.88rem;}
   .banner-sub{font-size:.85rem; margin-top:6px; opacity:.85; font-family:var(--font-mono);}
   .profile-actions{flex:1 1 100%; display:flex; gap:8px; flex-wrap:wrap; border-top:1px dashed rgba(237,234,216,.2); padding-top:10px;}
   .modal label{display:block; font-size:.78rem; color:var(--chalk-dim); margin:12px 0 4px;}
@@ -344,13 +344,13 @@
   .hg-stats{display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:8px;}
   .hg-lbl{font-size:.68rem; text-transform:uppercase; letter-spacing:.4px; color:var(--card-muted); margin-right:2px;}
   .hg-chip{font-family:var(--font-mono); font-size:.78rem; font-weight:700; padding:2px 9px; border-radius:20px; background:rgba(237,234,216,.07); border:1px solid var(--card-border);}
-  .hg-chip.main{background:rgba(240,180,41,.14); border-color:var(--chalk-yellow); color:var(--chalk-yellow);}
+  .hg-chip.main{background:rgba(245,168,50,.14); border-color:var(--chalk-yellow); color:var(--chalk-yellow);}
   .hg-actions{display:flex; gap:8px; flex-wrap:nowrap;}
   .hg-actions .btn{flex:1 1 0; min-width:0; text-align:center; white-space:nowrap; padding-left:8px; padding-right:8px;}
   /* bookmarks */
   .bm-btn{background:transparent; border:1.5px solid var(--card-border); color:var(--card-muted); border-radius:20px; padding:3px 11px; font-size:.82rem; font-weight:600; display:inline-flex; align-items:center; gap:5px; font-family:var(--font-body);}
   .bm-btn:hover{border-color:var(--chalk-yellow); color:var(--chalk-yellow);}
-  .bm-btn.on{background:rgba(240,180,41,.16); border-color:var(--chalk-yellow); color:var(--chalk-yellow);}
+  .bm-btn.on{background:rgba(245,168,50,.16); border-color:var(--chalk-yellow); color:var(--chalk-yellow);}
   .pnum.bm{position:relative;}
   .pnum.bm::after{content:''; position:absolute; top:2px; right:2px; width:6px; height:6px; border-radius:50%; background:var(--chalk-yellow);}
   .bm-row{display:flex; align-items:center; gap:8px; padding:7px 2px; border-bottom:1px dashed var(--card-border); font-size:.84rem;}
@@ -384,13 +384,13 @@
 
   /* ---- Take-a-quiz page ---- */
   .qb-page{max-width:640px; margin:6px auto 0;}
-  .qb-hero{background:linear-gradient(160deg, rgba(240,180,41,.16), rgba(240,180,41,.03) 60%), var(--board-light); border:1px solid rgba(240,180,41,.35); border-radius:16px; padding:22px 18px 18px; text-align:center;}
+  .qb-hero{background:linear-gradient(160deg, rgba(245,168,50,.16), rgba(245,168,50,.03) 60%), var(--board-light); border:1px solid rgba(245,168,50,.35); border-radius:16px; padding:22px 18px 18px; text-align:center;}
   .qb-hero-title{font-family:var(--font-display); font-size:1.7rem; color:var(--chalk-yellow); line-height:1.1;}
   .qb-hero-sub{font-size:.82rem; color:var(--chalk-dim); margin:4px 0 14px;}
   .qb-code-row{display:flex; gap:8px; max-width:420px; margin:0 auto;}
   .qb-code-input{flex:1; min-width:0; text-align:center; text-transform:uppercase; font-family:var(--font-mono); font-weight:700; font-size:1.35rem; letter-spacing:6px; padding:12px 10px; border-radius:12px; border:2px solid var(--card-border); background:var(--board-dark); color:var(--chalk);}
   .qb-code-input::placeholder{letter-spacing:6px; color:#4a4f5c; font-weight:500;}
-  .qb-code-input:focus{border-color:var(--chalk-yellow); outline:none; box-shadow:0 0 0 3px rgba(240,180,41,.2);}
+  .qb-code-input:focus{border-color:var(--chalk-yellow); outline:none; box-shadow:0 0 0 3px rgba(245,168,50,.2);}
   .qb-code-go{padding:0 20px; border-radius:12px; font-size:1rem; white-space:nowrap;}
   .qb-recent{display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:6px; margin-top:12px; font-size:.72rem; color:var(--chalk-dim);}
   .qb-rc{font-family:var(--font-mono); font-size:.78rem; letter-spacing:1px; padding:4px 9px; border-radius:999px; border:1px solid var(--card-border); background:transparent; color:var(--chalk);}
@@ -402,7 +402,7 @@
   .qb-sec-ic{font-size:1.05rem;}
   .qb-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:12px;}
   .qb-card{background:var(--card-bg); border:1px solid var(--card-border); border-radius:14px; padding:14px; display:flex; flex-direction:column; gap:8px; transition:transform .12s, border-color .12s;}
-  .qb-card:hover{border-color:rgba(240,180,41,.55); transform:translateY(-1px);}
+  .qb-card:hover{border-color:rgba(245,168,50,.55); transform:translateY(-1px);}
   .qb-card.is-done{opacity:.86;}
   .qb-card-top{display:flex; align-items:flex-start; gap:8px; justify-content:space-between;}
   .qb-card-name{font-weight:700; font-size:1rem; line-height:1.3; overflow-wrap:anywhere;}
@@ -441,13 +441,13 @@
   .fc-face{flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain;}
   .fc-back{display:none;}
   .fc-face{scrollbar-width:none; -ms-overflow-style:none;}
-.fc-face::-webkit-scrollbar{display:none; width:0; height:0;}
+  .fc-face::-webkit-scrollbar{display:none; width:0; height:0;}
   .fc-card.open .fc-front{display:none;} .fc-card.open .fc-back{display:block;}
   .fc-q{font-weight:600; line-height:1.4; overflow-wrap:anywhere; margin-bottom:8px;}
   .fc-tag{font-size:.7rem; letter-spacing:.5px; text-transform:uppercase; opacity:.6;}
   .fc-hint{flex:none; font-size:.72rem; opacity:.55; margin-top:6px; text-align:center;}
   .qb-badge.pr{background:rgba(86,160,255,.16); color:#8ec1ff;}
-  .qb-badge.new{background:rgba(240,180,41,.16); color:var(--chalk-yellow);}
+  .qb-badge.new{background:rgba(245,168,50,.16); color:var(--chalk-yellow);}
   .qb-badge.ok{background:rgba(74,222,128,.14); color:var(--pen-green);}
   .qb-path{font-size:.74rem; color:var(--chalk-dim); overflow-wrap:anywhere;}
   .qb-chips{display:flex; flex-wrap:wrap; gap:6px;}
@@ -469,7 +469,7 @@
   .qb-mname .lv-meta{font-size:.74rem; color:var(--chalk-dim); margin-top:2px;}
   .qb-mgo{flex:none;}
   .qb-more{display:block; width:100%; margin:2px 0 8px; padding:8px; border:none; border-top:1px solid var(--card-border); background:transparent; color:var(--chalk-yellow); font-size:.82rem; font-weight:600;}
-  .qb-more:hover{background:rgba(240,180,41,.08);}
+  .qb-more:hover{background:rgba(245,168,50,.08);}
   @media(max-width:480px){
     .qb-hero{padding:18px 12px 14px;} .qb-hero-title{font-size:1.45rem;}
     .qb-code-input{font-size:1.15rem; letter-spacing:4px; padding:11px 8px;} .qb-code-go{padding:0 14px;}
@@ -481,7 +481,7 @@
   .mistake-row{display:flex; align-items:center; gap:10px; justify-content:space-between; padding:8px 0; border-top:1px dashed var(--card-border);}
   .mistake-name{min-width:0; overflow-wrap:anywhere;}
   .bm-q{flex:1; min-width:0; overflow-wrap:anywhere; line-height:1.4;}
-  .practice-note{background:rgba(240,180,41,.12); border:1px solid var(--chalk-yellow); border-radius:8px; padding:9px 12px; font-size:.82rem; margin-bottom:12px;}
+  .practice-note{background:rgba(245,168,50,.12); border:1px solid var(--chalk-yellow); border-radius:8px; padding:9px 12px; font-size:.82rem; margin-bottom:12px;}
   .practice-lb{margin-top:14px; padding-top:10px; border-top:1px dashed var(--card-border);}
   .practice-lb-title{font-family:var(--font-display); font-size:1rem; color:var(--chalk-yellow); margin-bottom:4px;}
   .mode-list{margin:0 0 12px; padding-left:20px; font-size:.88rem; line-height:1.7;}
@@ -503,7 +503,7 @@
   .lv-meta{font-size:.72rem; color:var(--card-muted); margin-top:2px; overflow-wrap:anywhere;}
   .lv-done{font-size:.72rem; color:var(--pen-green); margin-top:3px; font-weight:600;}
   .code-chip{font-family:var(--font-mono); font-weight:700; letter-spacing:1.5px; background:var(--board); color:var(--chalk-yellow); border:1.5px dashed var(--chalk-yellow); border-radius:6px; padding:5px 9px; font-size:.85rem;}
-  .code-chip:hover{background:rgba(240,180,41,.14);}
+  .code-chip:hover{background:rgba(245,168,50,.14);}
   .live-panel{background:var(--board-light); border:1px solid var(--pen-red); border-radius:10px; padding:10px 12px; margin-bottom:12px;}
   .live-chips{display:flex; flex-wrap:wrap; gap:8px;}
   .live-chip{display:inline-flex; align-items:center; gap:6px; background:var(--board-dark); border:1px solid var(--card-border); border-radius:20px; padding:4px 6px 4px 12px; font-size:.8rem;}
@@ -531,7 +531,7 @@
   .hg-toggle .chev{display:inline-block; transition:transform .15s ease;}
   .hgroup.open .hg-toggle .chev{transform:rotate(180deg);}
   .att-row{display:grid; grid-template-columns:34px 1fr auto 62px 16px; gap:8px; align-items:center; padding:6px 4px; font-size:.8rem; border-radius:6px;}
-  .att-row.best{background:rgba(240,180,41,.1);}
+  .att-row.best{background:rgba(245,168,50,.1);}
   .att-no{font-family:var(--font-mono); color:var(--card-muted); font-weight:700;}
   .att-when{color:var(--card-muted); min-width:0;}
   .att-score{font-family:var(--font-mono); font-weight:700;}
@@ -3563,6 +3563,52 @@ function reviseQuiz(code){
   });
 }
 
+/* ---------------- ADMIN: edit a question from its flashcard ---------------- */
+function cardEdit(i, ev){
+  ev.stopPropagation();
+  const c = state.cards, it = c.items[i]; if(!it || !state.isAdmin) return;
+  const o = document.createElement('div'); o.className='overlay';
+  const optInputs = it.options.map((t,k)=>`<label>Option ${String.fromCharCode(65+k)}</label><input class="ce-o" value="${escapeHtml(t)}">`).join('');
+  o.innerHTML = `<div class="modal wide uq-form" style="max-height:92vh;overflow:auto;"><h3>✎ Edit question #${it._orig+1}</h3>
+    <label>Question</label><textarea id="ceQ" rows="3" style="width:100%;padding:9px 10px;border-radius:8px;border:1px solid var(--card-border);background:var(--board-dark);color:inherit;font:inherit;">${escapeHtml(it.question)}</textarea>
+    ${optInputs}
+    <label>Correct option</label><select id="ceC">${it.options.map((_,k)=>`<option value="${k}" ${k===it.correctIndex?'selected':''}>${String.fromCharCode(65+k)}</option>`).join('')}</select>
+    <label>Explanation</label><textarea id="ceE" rows="3" style="width:100%;padding:9px 10px;border-radius:8px;border:1px solid var(--card-border);background:var(--board-dark);color:inherit;font:inherit;">${escapeHtml(it.explanation||'')}</textarea>
+    <p class="hint">Saved in the file itself, so the Library, flashcards and future quizzes show the new text. Quizzes already made from this file are updated too. Bookmarks users saved earlier keep their old copy.</p>
+    <div class="row" style="margin-top:12px;"><button class="btn secondary" data-x>Cancel</button><button class="btn" data-ok>Save for everyone</button></div></div>`;
+  o.addEventListener('mousedown', e=>{ if(e.target===o) o.remove(); });
+  document.body.appendChild(o);
+  o.querySelector('[data-x]').onclick = ()=>o.remove();
+  o.querySelector('[data-ok]').onclick = async()=>{
+    const q = o.querySelector('#ceQ').value.trim(), ex = o.querySelector('#ceE').value.trim();
+    const opts = [...o.querySelectorAll('.ce-o')].map(x=>x.value.trim());
+    if(!q || opts.some(x=>!x)){ toast('Question and all options are required'); return; }
+    busy(true);
+    try{
+      const bank = await qry(sb.from('banks').select('data,type').eq('file_id', c.fid).maybeSingle());
+      if(!bank || bank.type!=='mcq') throw new Error('File not found');
+      const cur = bank.data[it._orig];
+      if(!cur || String(cur.question).trim()!==String(it.question).trim()) throw new Error('This file changed since you opened it — reopen the flashcards');
+      const fresh = Object.assign({}, cur, {question:q, options:opts, correctIndex:parseInt(o.querySelector('#ceC').value,10), explanation:ex});
+      bank.data[it._orig] = fresh;
+      await qry(sb.from('banks').update({data:bank.data}).eq('file_id', c.fid));
+      // quizzes already made from this file hold their own copy: patch the same question there
+      const qs = await qry(sb.from('quizzes').select('code').eq('file_id', c.fid));
+      for(const z of qs){
+        const row = await qry(sb.from('quiz_content').select('content').eq('code', z.code).maybeSingle());
+        if(!row || !row.content || row.content.type!=='mcq') continue;
+        let hit = false;
+        row.content.questions.forEach((x,k)=>{ if(String(x.question).trim()===String(it.question).trim()){ row.content.questions[k] = Object.assign({}, x, {question:q, options:opts, correctIndex:fresh.correctIndex, explanation:ex}); hit = true; } });
+        if(hit) await qry(sb.from('quiz_content').update({content:row.content}).eq('code', z.code));
+      }
+      Object.assign(it, {question:q, options:opts, correctIndex:fresh.correctIndex, explanation:ex, _qid:qidOf({question:q})});
+      state.quizPre = {}; state.liveCache = null;
+      o.remove(); toast('✅ Saved for everyone'); render();
+    }catch(e){ toast('Could not save — '+dbErr(e)); }
+    finally{ busy(false); }
+  };
+}
+
 /* ---------------- FLASHCARDS ---------------- */
 async function openCards(fid, opt){
   opt = opt || {};
@@ -3570,7 +3616,7 @@ async function openCards(fid, opt){
   try{
     const r = await rpc('file_cards', {p_file_id:fid});
     await loadBookmarksForFile(fid).catch(()=>{});
-    let items = (r.items||[]).map(it=>Object.assign({}, it, {_qid:qidOf(it)}));
+    let items = (r.items||[]).map((it,k)=>Object.assign({}, it, {_qid:qidOf(it), _orig:k}));
     if(opt.qids) items = items.filter(it=>opt.qids.has(it._qid));
     items.forEach((it,i)=>{ it._i = i; });
     if(!items.length){ toast('No cards to show'); return; }
@@ -3590,7 +3636,7 @@ function renderCards(){
     const opts = it.options.map((o,k)=>`<div class="bm-opt">${String.fromCharCode(65+k)}. ${fmtExp(o)}</div>`).join('');
     const ci = it.correctIndex;
     return `<div class="fc-card ${open?'open':''}" id="fc${it._i}" onclick="cardTap(${it._i})">
-      <div class="fc-top"><b>#${it._i+1}</b><span class="fc-tag">${open?'Answer':'Question'}</span><span class="sp"></span><button class="fc-star ${on?'on':''}" onclick="cardBmToggle(${it._i},event)" title="Bookmark">${on?'★':'☆'}</button></div>
+      <div class="fc-top"><b>#${it._orig+1}</b><span class="fc-tag">${open?'Answer':'Question'}</span><span class="sp"></span>${state.isAdmin?`<button class="fc-star" onclick="cardEdit(${it._i},event)" title="Edit question (admin)">✎</button>`:''}<button class="fc-star ${on?'on':''}" onclick="cardBmToggle(${it._i},event)" title="Bookmark">${on?'★':'☆'}</button></div>
       <div class="fc-face fc-front"><div class="fc-q">${fmtExp(it.question)}</div>${opts}</div>
       <div class="fc-face fc-back"><div class="bm-opt ok">${String.fromCharCode(65+ci)}. ${fmtExp(it.options[ci])} ✓</div>${it.explanation?`<div class="bm-exp">${fmtExp(it.explanation)}</div>`:''}</div>
       <div class="fc-hint">${open?'tap to see question':'tap to see answer'}</div></div>`;
