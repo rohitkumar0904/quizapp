@@ -471,6 +471,18 @@
     .fc-head .lv-filter{flex-wrap:wrap;}
   }
   @media (min-width:700px){ .fc-grid{grid-template-columns:repeat(auto-fill,minmax(260px,1fr));} }
+
+  .ex-head .ex-search{flex:1; min-width:140px; max-width:420px; height:32px; padding:0 12px; margin:0;}
+  .ex-tabs{display:flex; gap:6px; flex-basis:100%; overflow-x:auto; scrollbar-width:none;}
+  .ex-tabs::-webkit-scrollbar{display:none;}
+  .ex-tabs button{border:none; background:transparent; color:var(--chalk-dim); font:inherit; font-size:.85rem; font-weight:600; padding:6px 12px; border-radius:8px; cursor:pointer; white-space:nowrap;}
+  .ex-tabs button.on{background:rgba(245,168,50,.16); color:var(--chalk-yellow);}
+  .ex-tabs i,.ex-sec i{font-style:normal; font-size:.7rem; background:rgba(255,255,255,.08); border-radius:999px; padding:1px 7px; margin-left:4px; color:var(--chalk);}
+  .ex-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:10px;}
+  .ex-sec{display:flex; align-items:center; margin:14px 0 8px; font-size:.78rem; letter-spacing:1px; text-transform:uppercase; color:var(--chalk-dim); font-weight:700;}
+  .ex-go{opacity:.5;}
+  .ex-head .fc-title{max-width:none; flex:none;}
+  @media (max-width:699px){ .ex-head .ex-search{flex-basis:100%; max-width:none; order:5;} .ex-grid{grid-template-columns:1fr;} }
   /* flashcards */
   .fc-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:10px;}
   .fc-card{height:300px; display:flex; flex-direction:column; border:1px solid var(--card-border); border-radius:12px; padding:12px; background:var(--card-bg,rgba(255,255,255,.04)); cursor:pointer; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; outline:none;}
@@ -1034,7 +1046,7 @@ async function render(){
 }
 async function renderInner(){
   const app = document.getElementById('app');
-  document.body.classList.toggle('fc-mode', state.view==='cards');
+  document.body.classList.toggle('fc-mode', state.view==='cards' || state.view==='explore');
   let inner = '';
   if(state.view==='home') inner = renderHome();
   else if(state.view==='name-gate') inner = renderNameGate();
@@ -3439,10 +3451,10 @@ function pinsStripHtml(){
 }
 function openPinned(id){
   const f = findNode(structureCache||[], id); if(!f) return;
-  if(f.node.type==='folder'){ state.exploreFolder = id; state.exploreQ = ''; state.view='explore'; render(); }
+  if(f.node.type==='folder'){ state.exploreFolder = id; state.exploreQ = ''; state.exTab='browse'; state.view='explore'; render(); }
   else fileActions(id);
 }
-function openExplore(){ requireName(async()=>{ state.view='explore'; state.exploreFolder = state.exploreFolder||null; state.exploreQ=''; render(); }); }
+function openExplore(){ requireName(async()=>{ state.view='explore'; state.exTab='browse'; state.exploreFolder = state.exploreFolder||null; state.exploreQ=''; render(); }); }
 function exploreGo(id){ state.exploreFolder = id; state.exploreQ=''; render(); window.scrollTo(0,0); }
 function exploreSearch(v){ state.exploreQ = v; state.exploreKeep = true; render(); }
 function exFileRow(n, showPath, tree){
@@ -3473,52 +3485,67 @@ async function loadMyQuizzes(force){
   catch(e){ state.myQuizzes = []; }
   return state.myQuizzes;
 }
+function exDirRow(n){
+  const fl = libFiles(n);
+  return `<div class="ex-row dir" onclick="exploreGo('${n.id}')"><div class="ex-main"><div class="ex-name">📁 ${escapeHtml(n.name)}${n.libHidden?'<span class="ex-hid">hidden</span>':''}</div>
+    <div class="ex-sub">${fl.length} file${fl.length===1?'':'s'} · ${fl.reduce((a,f)=>a+f.qcount,0)} questions</div></div>
+    <button class="ex-pin ${isPinned(n.id)?'on':''}" onclick="togglePin('${n.id}',event)" title="${isPinned(n.id)?'Unpin':'Pin'}">${isPinned(n.id)?'📌':'📍'}</button><span class="ex-go">›</span></div>`;
+}
+function exQuizRow(x){
+  return `<div class="ex-row"><div class="ex-main">
+    <div class="ex-name">${escapeHtml(x.name)}</div><div class="ex-sub">${x.count} Q${x.time_limit_min?' · ⏱ '+x.time_limit_min+' min':''} · code <b>${x.code}</b></div>
+    <div class="ex-acts"><button class="btn small" onclick="startQuiz('${x.code}')">▶ Start</button>
+    <button class="btn small secondary" onclick="reviseQuiz('${x.code}')">🃏 Revise</button>
+    <button class="btn small secondary" onclick="shareMyQuiz('${x.code}')">⧉ Share</button>
+    <button class="btn small secondary" onclick="openLeaderboardDialog('${x.code}')">🏆</button>
+    <button class="btn small danger" onclick="deleteMyQuiz('${x.code}')">🗑</button></div></div></div>`;
+}
+function exploreTab(t){ state.exTab = t; state.exploreQ=''; render(); window.scrollTo(0,0); }
 async function renderExplore(){
   const [tree] = await Promise.all([ getStructure(), loadPins() ]);
+  const myList = await loadMyQuizzes();
+  const pinned = pinNodes();
   const q = (state.exploreQ||'').trim().toLowerCase();
-  let crumbs = '', body = '';
+  const tab = q ? 'browse' : (state.exTab || 'browse');
   const cur = state.exploreFolder ? findNode(tree, state.exploreFolder) : null;
   if(state.exploreFolder && !cur) state.exploreFolder = null;
-  if(q){
-    const all = tree.flatMap(libFiles).filter(n=>n.name.toLowerCase().includes(q) || (pathToNode(tree,n.id)||[]).some(x=>x.name.toLowerCase().includes(q)));
-    body = all.length ? `<div class="ex-list">${all.map(n=>exFileRow(n,true,tree)).join('')}</div>` : `<div class="qb-empty"><div class="qb-empty-ic">🔍</div><b>Nothing found</b></div>`;
+  const sec = (title, n, html) => html ? `<div class="ex-sec"><span>${title}</span><i>${n}</i></div>${html}` : '';
+  const empty = (ic, t) => `<div class="qb-empty"><div class="qb-empty-ic">${ic}</div><b>${t}</b></div>`;
+  let crumbs = '', body = '';
+  if(tab==='browse'){
+    if(q){
+      const all = tree.flatMap(libFiles).filter(n=>n.name.toLowerCase().includes(q) || (pathToNode(tree,n.id)||[]).some(x=>x.name.toLowerCase().includes(q)));
+      body = all.length ? sec('Files', all.length, `<div class="ex-grid">${all.map(n=>exFileRow(n,true,tree)).join('')}</div>`) : empty('🔍','Nothing found');
+    } else {
+      const kids = sortNodes(cur ? (cur.node.children||[]) : tree).filter(libVisible);
+      const trail = cur ? (pathToNode(tree, cur.node.id)||[]) : [];
+      crumbs = `<div class="ex-crumbs"><button onclick="exploreGo(null)">Library</button>${trail.map(x=>`› <button onclick="exploreGo('${x.id}')">${escapeHtml(x.name)}</button>`).join('')}</div>`;
+      const dirs = kids.filter(n=>n.type==='folder' && (state.isAdmin || libFiles(n).length));
+      const files = kids.filter(n=>n.type!=='folder' && n.qcount>0);
+      body = sec('Folders', dirs.length, dirs.length ? `<div class="ex-grid">${dirs.map(exDirRow).join('')}</div>` : '')
+           + sec('Files', files.length, files.length ? `<div class="ex-grid">${files.map(n=>exFileRow(n,false,tree)).join('')}</div>` : '')
+           || empty('📭','Nothing here yet');
+    }
+  } else if(tab==='pins'){
+    const dirs = pinned.filter(n=>n.type==='folder'), files = pinned.filter(n=>n.type!=='folder');
+    body = pinned.length ? sec('Pinned folders', dirs.length, dirs.length?`<div class="ex-grid">${dirs.map(exDirRow).join('')}</div>`:'')
+         + sec('Pinned files', files.length, files.length?`<div class="ex-grid">${files.map(n=>exFileRow(n,true,tree)).join('')}</div>`:'')
+         : empty('📍','Nothing pinned yet<br><small>Tap 📍 on any folder or file to keep it here.</small>');
   } else {
-    const kids = cur ? (cur.node.children||[]) : tree;
-    const trail = cur ? (pathToNode(tree, cur.node.id)||[]) : [];
-    crumbs = `<div class="ex-crumbs"><button onclick="exploreGo(null)">Library</button>${trail.map(x=>`› <button onclick="exploreGo('${x.id}')">${escapeHtml(x.name)}</button>`).join('')}</div>`;
-    const rows = sortNodes(kids).filter(libVisible).map(n=>{
-      if(n.type==='folder'){
-        const fl = libFiles(n); if(!fl.length && !state.isAdmin) return '';
-        return `<div class="ex-row dir" onclick="exploreGo('${n.id}')"><div class="ex-main"><div class="ex-name">📁 ${escapeHtml(n.name)}${n.libHidden?'<span class="ex-hid">hidden</span>':''}</div>
-          <div class="ex-sub">${fl.length} file${fl.length===1?'':'s'} · ${fl.reduce((a,f)=>a+f.qcount,0)} questions</div></div>
-          <button class="ex-pin ${isPinned(n.id)?'on':''}" onclick="togglePin('${n.id}',event)" title="${isPinned(n.id)?'Unpin':'Pin'}">${isPinned(n.id)?'📌':'📍'}</button><span>›</span></div>`;
-      }
-      return n.qcount>0 ? exFileRow(n,false,tree) : '';
-    }).join('');
-    body = rows ? `<div class="ex-list">${rows}</div>` : `<div class="qb-empty"><div class="qb-empty-ic">📭</div><b>Nothing here yet</b></div>`;
-  }
-  let mine = '';
-  if(!state.exploreFolder && !q){
-    const list = await loadMyQuizzes();
-    if(list.length) mine = `<h3 class="ex-sec">My quizzes</h3><div class="ex-list">${list.map(x=>`<div class="ex-row"><div class="ex-main">
-      <div class="ex-name">${escapeHtml(x.name)}</div><div class="ex-sub">${x.count} Q${x.time_limit_min?' · ⏱ '+x.time_limit_min+' min':''} · code <b>${x.code}</b></div>
-      <div class="ex-acts"><button class="btn small" onclick="startQuiz('${x.code}')">▶ Start</button>
-      <button class="btn small secondary" onclick="reviseQuiz('${x.code}')">🃏 Revise</button>
-      <button class="btn small secondary" onclick="shareMyQuiz('${x.code}')">⧉ Share</button>
-      <button class="btn small secondary" onclick="openLeaderboardDialog('${x.code}')">🏆</button>
-      <button class="btn small danger" onclick="deleteMyQuiz('${x.code}')">🗑</button></div></div></div>`).join('')}</div>`;
+    body = myList.length ? `<div class="ex-grid">${myList.map(exQuizRow).join('')}</div>` : empty('📝','No quizzes yet<br><small>Open any file and tap “Create quiz”.</small>');
   }
   const keep = state.exploreKeep; state.exploreKeep = false;
   if(keep) setTimeout(()=>{ const i = document.getElementById('exSearch'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } }, 0);
+  const tb = (k, label, n) => `<button class="${tab===k?'on':''}" onclick="exploreTab('${k}')">${label}${n!=null?` <i>${n}</i>`:''}</button>`;
   return `
-    <div class="toolbar"><button class="btn secondary small" onclick="goHome()">⟵ Home</button></div>
-    <div class="qb-page">
-      <div class="ex-bar"><input id="exSearch" class="ex-search" type="search" placeholder="Search files…" value="${escapeHtml(state.exploreQ||'')}" oninput="exploreSearch(this.value)"></div>
-      ${pinsStripHtml()}
-      ${crumbs}
-      ${body}
-      ${mine}
-    </div>`;
+    <div class="fc-head ex-head">
+      <button class="btn secondary small" onclick="goHome()">⟵ Home</button>
+      <div class="fc-title">📚 Library</div>
+      <input id="exSearch" class="ex-search" type="search" placeholder="Search files…" value="${escapeHtml(state.exploreQ||'')}" oninput="exploreSearch(this.value)">
+      <div class="ex-tabs">${tb('browse','📂 Browse')}${tb('pins','📌 Pinned',pinned.length)}${tb('mine','📝 My quizzes',myList.length)}</div>
+    </div>
+    ${crumbs}
+    ${body}`;
 }
 function openUserQuizDialog(fileId){
   const f = findNode(structureCache||[], fileId); if(!f) return; const n = f.node;
