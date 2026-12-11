@@ -431,6 +431,21 @@
   .uq-form label{display:block; font-size:.82rem; margin:10px 0 4px; opacity:.85;}
   .uq-form input,.uq-form select{width:100%; padding:9px 10px; border-radius:8px; border:1px solid var(--card-border); background:var(--card-bg,#fff); color:inherit; font:inherit; box-sizing:border-box;}
   .uq-two{display:flex; gap:10px;} .uq-two>div{flex:1;}
+
+  /* hard / normal / easy */
+  .lv-btns{display:inline-flex; gap:4px; flex:none;}
+  .lv-btns button{width:24px; height:24px; border-radius:6px; border:1.5px solid var(--card-border); background:transparent; color:var(--chalk-dim); font:700 .7rem var(--font-mono); cursor:pointer; padding:0; -webkit-tap-highlight-color:transparent;}
+  .lv-btns button[data-l=H].on{background:#f16a63; border-color:#f16a63; color:#1b1010;}
+  .lv-btns button[data-l=N].on{background:#f5a832; border-color:#f5a832; color:#2B2210;}
+  .lv-btns button[data-l=E].on{background:#51c279; border-color:#51c279; color:#0f2417;}
+  .fc-card.lv-H,.deck-card.lv-H{border-color:#f16a63; box-shadow:0 0 0 1px #f16a63 inset;}
+  .fc-card.lv-N,.deck-card.lv-N{border-color:#f5a832; box-shadow:0 0 0 1px #f5a832 inset;}
+  .fc-card.lv-E,.deck-card.lv-E{border-color:#51c279; box-shadow:0 0 0 1px #51c279 inset;}
+  .bm-card.lv-H{border-left:3px solid #f16a63; padding-left:8px;} .bm-card.lv-N{border-left:3px solid #f5a832; padding-left:8px;} .bm-card.lv-E{border-left:3px solid #51c279; padding-left:8px;}
+  .lv-filter{display:flex; gap:6px; flex-wrap:wrap; margin:0 0 12px;}
+  .lv-filter button{border:1.5px solid var(--card-border); background:transparent; color:inherit; border-radius:999px; padding:5px 11px; font:inherit; font-size:.8rem; cursor:pointer;}
+  .lv-filter button.on{background:var(--chalk-yellow); border-color:var(--chalk-yellow); color:#2B2210;}
+  .bm-row .lv-btns{margin-right:6px;}
   /* flashcards */
   .fc-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:10px;}
   .fc-card{height:300px; display:flex; flex-direction:column; border:1px solid var(--card-border); border-radius:12px; padding:12px; background:var(--card-bg,rgba(255,255,255,.04)); cursor:pointer; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; outline:none;}
@@ -1993,6 +2008,7 @@ async function loadBookmarks(force){
   const pending = (state.bookmarks||[]).filter(b=>b._pending);
   state.bookmarks = rows.map(bmFromRow).concat(pending);
   state.bookmarksFor = state.userKey; state.bmAll = true; state.bmFiles = {};
+  await loadLevels();
   return state.bookmarks;
 }
 function isBookmarkedQ(q){
@@ -2172,11 +2188,12 @@ function drawBmDeck(){
   const d = bmDeck, b = d.items[d.i];
   o.innerHTML = `<div class="modal wide deck">
     <div class="deck-top"><span>${d.i+1} / ${d.items.length}</span><button class="icon-btn" onclick="document.getElementById('bmDeckOv').remove()">✕</button></div>
-    <div class="deck-card" id="deckCard" onclick="this.classList.toggle('open')">
+    <div class="deck-card ${getLevel(b.fileId,b.qid)?'lv-'+getLevel(b.fileId,b.qid):''}" id="deckCard" onclick="this.classList.toggle('open')">
       <div class="deck-q">${fmtExp(b.question)}</div>
       <div class="deck-hint">tap to show answer</div>
       <div class="bm-ans deck-ans">${bmAnswerHtml(b)}</div>
     </div>
+    <div style="display:flex;justify-content:center;margin-bottom:10px;">${lvChipsHtml(b.fileId,b.qid)}</div>
     <div class="row"><button class="btn secondary" onclick="deckStep(-1)">⟵ Prev</button><button class="btn secondary" onclick="deckShuffle()">🔀</button><button class="btn" onclick="deckStep(1)">Next ⟶</button></div>
   </div>`;
 }
@@ -2198,8 +2215,8 @@ function renderBmGroup(g, tree, open){
       <div class="hg-list">
         <button class="btn secondary small" style="margin:4px 0 6px;" onclick="openBmDeck('${g.fid}')">🃏 Flashcards</button>
         ${items.map(b=>`
-        <div class="bm-card" onclick="this.classList.toggle('open')">
-          <div class="bm-row"><span class="bm-q">${fmtExp(b.question)}</span><span class="bm-tap">tap ▾</span><button class="icon-btn del" title="Remove bookmark" onclick="event.stopPropagation(); bmRemove('${b.fileId}','${b.qid}')">✕</button></div>
+        <div class="bm-card ${getLevel(b.fileId,b.qid)?'lv-'+getLevel(b.fileId,b.qid):''}" onclick="this.classList.toggle('open')">
+          <div class="bm-row"><span class="bm-q">${fmtExp(b.question)}</span>${lvChipsHtml(b.fileId,b.qid)}<span class="bm-tap">tap ▾</span><button class="icon-btn del" title="Remove bookmark" onclick="event.stopPropagation(); bmRemove('${b.fileId}','${b.qid}')">✕</button></div>
           <div class="bm-ans">${bmAnswerHtml(b)}</div>
         </div>`).join('')}
       </div>
@@ -3609,18 +3626,51 @@ function cardEdit(i, ev){
   };
 }
 
+
+/* ---------------- HARD / NORMAL / EASY (personal tag per question) ---------------- */
+function lvKey(fid,qid){ return fid+'|'+qid; }
+function getLevel(fid,qid){ return (state.levels && state.levels[lvKey(fid,qid)]) || ''; }
+async function loadLevels(fid){
+  if(!state.userKey) return;
+  if(state.levelsFor!==state.userKey){ state.levels = {}; state.levelFiles = {}; state.levelsAll = false; state.levelsFor = state.userKey; }
+  if(state.levelsAll || (fid && state.levelFiles[fid])) return;
+  try{
+    const rows = await qryAll(()=>{ let q = sb.from('card_levels').select('file_id,qid,level'); if(fid) q = q.eq('file_id', fid); return q.order('qid'); });
+    rows.forEach(r=>{ state.levels[lvKey(r.file_id,r.qid)] = r.level; });
+    if(fid) state.levelFiles[fid] = true; else state.levelsAll = true;
+  }catch(e){ state.levels = state.levels || {}; }   // table missing (update_levels.sql not run yet): tags just stay empty
+}
+function lvChipsHtml(fid,qid){
+  const cur = getLevel(fid,qid);
+  return `<span class="lv-btns" onclick="event.stopPropagation()">${['H','N','E'].map(l=>`<button type="button" data-l="${l}" class="${cur===l?'on':''}" title="${{H:'Hard',N:'Normal',E:'Easy'}[l]}" onclick="pickLevel(this,'${fid}','${qid}','${l}',event)">${l}</button>`).join('')}</span>`;
+}
+async function pickLevel(btn, fid, qid, l, ev){
+  if(ev) ev.stopPropagation();
+  state.levels = state.levels || {};
+  const k = lvKey(fid,qid), cur = state.levels[k] || '', next = cur===l ? '' : l;
+  if(next) state.levels[k] = next; else delete state.levels[k];
+  const wrap = btn.parentNode;
+  wrap.querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.getAttribute('data-l')===next));
+  const host = btn.closest('.fc-card, .bm-card, .deck-card');
+  if(host){ host.classList.remove('lv-H','lv-N','lv-E'); if(next) host.classList.add('lv-'+next); }
+  try{
+    if(next) await qry(sb.from('card_levels').upsert({user_id:state.uid, file_id:fid, qid, level:next, updated_at:new Date().toISOString()}, {onConflict:'user_id,file_id,qid'}));
+    else await qry(sb.from('card_levels').delete().eq('file_id', fid).eq('qid', qid));
+  }catch(e){ console.error(e); toast('Could not save tag — '+dbErr(e)+' (run update_levels.sql)'); }
+}
+
 /* ---------------- FLASHCARDS ---------------- */
 async function openCards(fid, opt){
   opt = opt || {};
   busy(true);
   try{
     const r = await rpc('file_cards', {p_file_id:fid});
-    await loadBookmarksForFile(fid).catch(()=>{});
+    await Promise.all([ loadBookmarksForFile(fid).catch(()=>{}), loadLevels(fid) ]);
     let items = (r.items||[]).map((it,k)=>Object.assign({}, it, {_qid:qidOf(it), _orig:k}));
     if(opt.qids) items = items.filter(it=>opt.qids.has(it._qid));
     items.forEach((it,i)=>{ it._i = i; });
     if(!items.length){ toast('No cards to show'); return; }
-    state.cards = {fid, name:(opt.title||r.name), items, order:items.map((_,i)=>i), filter:'all', shown:60, open:{}, all:false, back:state.view, quizCode:opt.code||null};
+    state.cards = {fid, name:(opt.title||r.name), items, order:items.map((_,i)=>i), filter:'all', lvf:'all', shown:60, open:{}, all:false, back:state.view, quizCode:opt.code||null};
     state.view='cards'; render(); window.scrollTo(0,0);
   }catch(e){ toast(dbErr(e)); }
   finally{ busy(false); }
@@ -3628,15 +3678,18 @@ async function openCards(fid, opt){
 function cardBm(it){ return (state.bookmarks||[]).some(b=>b.fileId===state.cards.fid && b.qid===it._qid); }
 function renderCards(){
   const c = state.cards; if(!c) return '<p>Nothing open.</p>';
-  const list = c.order.map(i=>c.items[i]).filter(it=>c.filter==='all' || cardBm(it));
+  const lvOf = it => getLevel(c.fid, it._qid);
+  const list = c.order.map(i=>c.items[i]).filter(it=>(c.filter==='all' || cardBm(it)) && (c.lvf==='all' || (c.lvf==='U' ? !lvOf(it) : lvOf(it)===c.lvf)));
+  const lvCount = k => c.items.filter(it=> k==='all' ? true : (k==='U' ? !lvOf(it) : lvOf(it)===k)).length;
   const shown = list.slice(0, c.shown);
   const bmN = c.items.filter(cardBm).length;
   const card = it=>{
     const open = !!c.open[it._i], on = cardBm(it);
     const opts = it.options.map((o,k)=>`<div class="bm-opt">${String.fromCharCode(65+k)}. ${fmtExp(o)}</div>`).join('');
     const ci = it.correctIndex;
-    return `<div class="fc-card ${open?'open':''}" id="fc${it._i}" onclick="cardTap(${it._i})">
-      <div class="fc-top"><b>#${it._orig+1}</b><span class="fc-tag">${open?'Answer':'Question'}</span><span class="sp"></span>${state.isAdmin?`<button class="fc-star" onclick="cardEdit(${it._i},event)" title="Edit question (admin)">✎</button>`:''}<button class="fc-star ${on?'on':''}" onclick="cardBmToggle(${it._i},event)" title="Bookmark">${on?'★':'☆'}</button></div>
+    const lv = lvOf(it);
+    return `<div class="fc-card ${open?'open':''} ${lv?'lv-'+lv:''}" id="fc${it._i}" onclick="cardTap(${it._i})">
+      <div class="fc-top"><b>#${it._orig+1}</b><span class="fc-tag">${open?'Answer':'Question'}</span><span class="sp"></span>${lvChipsHtml(c.fid,it._qid)}${state.isAdmin?`<button class="fc-star" onclick="cardEdit(${it._i},event)" title="Edit question (admin)">✎</button>`:''}<button class="fc-star ${on?'on':''}" onclick="cardBmToggle(${it._i},event)" title="Bookmark">${on?'★':'☆'}</button></div>
       <div class="fc-face fc-front"><div class="fc-q">${fmtExp(it.question)}</div>${opts}</div>
       <div class="fc-face fc-back"><div class="bm-opt ok">${String.fromCharCode(65+ci)}. ${fmtExp(it.options[ci])} ✓</div>${it.explanation?`<div class="bm-exp">${fmtExp(it.explanation)}</div>`:''}</div>
       <div class="fc-hint">${open?'tap to see question':'tap to see answer'}</div></div>`;
@@ -3649,12 +3702,14 @@ function renderCards(){
       <button class="btn small secondary" onclick="cardsShuffle()">🔀 Shuffle</button>
       <button class="btn small secondary" onclick="cardsRevealAll()">${c.all?'Hide all':'Reveal all'}</button>
       ${c.quizCode ? `<button class="btn small" onclick="startQuiz('${c.quizCode}')">▶ Start quiz</button>` : `<button class="btn small secondary" onclick="openUserQuizDialog('${c.fid}')">📝 Quiz</button>`}</div>
-    <h3 style="margin:6px 0 12px;">🃏 ${escapeHtml(c.name)}</h3>
+    <h3 style="margin:6px 0 10px;">🃏 ${escapeHtml(c.name)}</h3>
+    <div class="lv-filter">${[['all','All levels'],['H','🔴 Hard'],['N','🟡 Normal'],['E','🟢 Easy'],['U','⚪ Unrated']].map(([k,t])=>`<button class="${c.lvf===k?'on':''}" onclick="cardsLevel('${k}')">${t} (${lvCount(k)})</button>`).join('')}</div>
     ${shown.length ? `<div class="fc-grid">${shown.map(card).join('')}</div>` : `<div class="qb-empty"><div class="qb-empty-ic">⭐</div><b>No bookmarked cards yet</b><span>Tap ☆ on a card to save it.</span></div>`}
     ${list.length>shown.length ? `<div style="text-align:center;margin:14px;"><button class="btn secondary" onclick="state.cards.shown+=60;render()">Show more (${list.length-shown.length})</button></div>` : ''}`;
 }
 function cardTap(i){ const c=state.cards; c.open[i] = !c.open[i]; const e=document.getElementById('fc'+i); if(!e) return; const o = !!c.open[i];
   e.classList.toggle('open', o); const t=e.querySelector('.fc-tag'), h=e.querySelector('.fc-hint'); if(t) t.textContent=o?'Answer':'Question'; if(h) h.textContent=o?'tap to see question':'tap to see answer'; }
+function cardsLevel(k){ state.cards.lvf=k; state.cards.shown=60; render(); }
 function cardsFilter(f){ state.cards.filter=f; state.cards.shown=60; render(); }
 function cardsShuffle(){ const c=state.cards; c.order = shuffleArray(c.order); render(); }
 function cardsRevealAll(){ const c=state.cards; c.all=!c.all; c.open={}; if(c.all) c.items.forEach(it=>{ c.open[it._i]=true; }); render(); }
@@ -3798,6 +3853,7 @@ async function loadBookmarksForFile(fid){
   const rows = await qryAll(()=>sb.from('bookmarks').select(BM_COLS).eq('file_id', fid).order('qid'));
   state.bookmarks = (state.bookmarks||[]).filter(b=>b.fileId!==fid || b._pending).concat(rows.map(bmFromRow));
   state.bmFiles = state.bmFiles || {}; state.bmFiles[fid] = true;
+  await loadLevels(fid);
 }
 
 async function persistPendingBookmarks(quiz){
