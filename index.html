@@ -3458,7 +3458,7 @@ function openPinned(id){
   else fileActions(id);
 }
 function openExplore(){ requireName(async()=>{ state.view='explore'; state.exTab='browse'; state.exploreFolder = state.exploreFolder||null; state.exploreQ=''; render(); }); }
-function exploreGo(id){ state.exploreFolder = id; state.exploreQ=''; render(); window.scrollTo(0,0); }
+function exploreGo(id){ state.exploreFolder = id; state.exploreQ=''; state.exTab='browse'; render(); window.scrollTo(0,0); }
 function exploreSearch(v){ state.exploreQ = v; state.exploreKeep = true; render(); }
 function exFileRow(n, showPath, tree){
   const path = showPath ? (pathToNode(tree, n.id)||[]).slice(0,-1).map(x=>x.name).join(' › ') : '';
